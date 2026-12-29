@@ -1,0 +1,15 @@
+**
+!Dockerfile
+!release.py
+!requirements-release.txt
+!buyorwait/
+!buyorwait/*.py
+!buyorwait/seed_assets/
+!buyorwait/seed_assets/*.png
+!db/
+!db/*.sql
+!frontend/
+!frontend/**
+**/__pycache__/
+**/*.pyc
+**/.env*

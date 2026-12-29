@@ -1,0 +1,62 @@
+name: Wallnut release checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: wallnut-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: scratch
+        ports: ['127.0.0.1:5432:5432']
+      mongo:
+        image: mongo:8
+        ports: ['127.0.0.1:27017:27017']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m pip install -r requirements.txt -c requirements-release.txt
+      - run: python -m pytest -q -rs
+        env:
+          TEST_POSTGRES_URL: postgresql://postgres:scratch@127.0.0.1:5432/wallnut_test
+          WALLNUT_CI_MONGO: '1'
+      - name: Validate dedicated server configuration
+        env:
+          DEMO_HOST: demo.example.org
+          PG_ADMIN: unused
+          PG_APP: unused
+          MONGO_ADMIN: unused
+          MONGO_APP: unused
+        run: |
+          docker compose config --quiet
+          docker compose run --rm --no-deps gateway caddy validate --config /etc/caddy/Caddyfile
+      - run: docker build -t wallnut:verify .
+      - name: Verify isolated container
+        run: |
+          docker run -d --name wallnut --network host --memory=512m \
+            -e POSTGRES_URL=postgresql://postgres:scratch@127.0.0.1:5432/postgres \
+            -e MONGO_URL=mongodb://127.0.0.1:27017 wallnut:verify
+          curl --fail --retry 15 --retry-connrefused --retry-delay 2 http://127.0.0.1:8000/readyz
+          npm install --prefix .wallnut --ignore-scripts playwright-core@1.66.1 axe-core@4.11.1
+          node tests/browser.cjs
+      - name: Check deployed dependencies
+        run: |
+          python -m pip install pip-audit
+          docker run --rm wallnut:verify pip freeze > /tmp/wallnut-runtime.txt
+          # ImageMath is unused and the decoder accepts only PNG and JPEG. See SECURITY.md.
+          pip-audit -r /tmp/wallnut-runtime.txt --no-deps --disable-pip --ignore-vuln CVE-2026-137940

@@ -1,4 +1,4 @@
-"""Start the Buy or Wait? web app: python main.py, then open http://127.0.0.1:8000"""
+"""Start Wallnut using configured storage: python main.py, then open http://127.0.0.1:8000"""
 import uvicorn
 
 from buyorwait.api import create_app

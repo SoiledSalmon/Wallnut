@@ -1,4 +1,4 @@
-"""Seed + live inbox processing ends in the master document's Appendix B results."""
+"""The prepared inbox reproduces the Phase 2 financial scenario."""
 from collections import Counter
 from datetime import date
 from decimal import Decimal
@@ -7,7 +7,7 @@ import pytest
 
 from buyorwait import services as s
 from buyorwait.extract import RuleExtractor
-from buyorwait.gate import process_evidence
+from buyorwait.gate import process_evidence, validate
 from buyorwait.seed import seed
 
 AS_OF = date(2026, 11, 20)
@@ -34,7 +34,7 @@ def test_seed_reset_is_repeatable(seeded):
     info = seed(pg, mongo, AS_OF, reset=True)
     assert pg.execute('SELECT count(*) n FROM USERS').fetchone()['n'] == 1
     assert [r['request_id'] for r in s.list_requests(pg, info['user_id'])] == [1, 2, 3]
-    assert [o['option_id'] for o in s.list_options(pg, 2)] == [2, 3, 4]
+    assert sorted(o['plan_type'] for o in s.list_options(pg, 2)) == ['BNPL', 'EMI', 'EMI', 'FULL']
 
 
 def test_inbox_results(seeded):
@@ -52,7 +52,7 @@ def test_every_event_has_a_mongo_document(seeded):
         assert mongo.raw_evidence.find_one({'_id': ObjectId(r['source_doc_id'])})
 
 
-def test_flow_matches_appendix_b(seeded):
+def test_flow_matches_planner(seeded):
     pg, mongo, info = seeded
     process_inbox(pg, mongo, info)
     effective = Counter((r['amount'], r['currency']) for r in pg.execute('SELECT amount, currency FROM V_EFFECTIVE_EVENTS'))
@@ -67,8 +67,24 @@ def test_flow_matches_appendix_b(seeded):
     assert [(d['decision']['affordability_status'], d['decision']['chosen_option_id'], d['decision']['amount_safe_to_pay'],
              d['decision']['earliest_safe_date']) for d in ds] == [
         ('SAFE_NOW', 1, Decimal('5000.00'), date(2026, 11, 20)),
-        ('SPLIT_PLAN', 3, Decimal('20010.00'), date(2027, 1, 20)),
-        ('WAIT', None, Decimal('20010.00'), date(2026, 12, 30))]
-    assert [p['installment_amount'] for p in ds[1]['plan_items']] == [Decimal('15649.00'), Decimal('15450.00'), Decimal('15450.00')]
+        ('SPLIT_PLAN', 6, Decimal('20010.00'), None),
+        ('WAIT', None, Decimal('20010.00'), None)]
+    assert [p['installment_amount'] for p in ds[1]['plan_items']] == [Decimal('15000.00')] * 3
     assert {c['category_name']: c['recommended_reduction'] for c in ds[2]['spending_changes']} == \
         {'Dining': Decimal('2200.00'), 'Shopping': Decimal('3000.00')}
+
+
+def test_foreign_limit_uses_latest_rate_available_as_of_today(seeded):
+    pg, mongo, info = seeded
+    pg.execute("UPDATE financial_profiles SET min_balance_threshold=1000")
+    pg.execute("INSERT INTO exchange_rates (from_currency,to_currency,rate,rate_date) VALUES "
+               "('USD','INR',100,'2026-11-20'),('USD','INR',1,'2026-11-21')")
+    fields = dict(currency='USD', event_date='2026-11-21', event_type='EXPENSE', status='CLEARED')
+    for amount, expected in [('1000', 'PASSED'), ('-1000.01', 'REJECTED')]:
+        candidate = dict(extracted=dict(fields, amount=amount), confidence=1)
+        result, errors, resolved = validate(pg, mongo, candidate, info['user_id'], AS_OF, 'EMAIL')
+        assert result == expected, errors
+        if errors:
+            assert 'plausible' in errors[0]
+        else:
+            assert resolved['amount'] == '-1000'

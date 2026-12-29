@@ -14,6 +14,7 @@ from decimal import Decimal
 CURRENCY = r'(INR|Rs\.?|₹|USD|\$)'
 NUMBER = r'(\d[\d,]*(?:\.\d{1,2})?)'
 AMOUNT = re.compile(CURRENCY + r'\s*' + NUMBER)
+TOTAL = re.compile(r'\b(?:grand\s+)?total\b\s*[:=-]?\s*' + CURRENCY + r'?\s*' + NUMBER, re.I)
 BARE_AMOUNT = re.compile(r'\b(?:paid|debited|credited|received|spent)\s+' + NUMBER, re.I)
 AMEND = re.compile(r'revised from\s+' + CURRENCY + r'\s*' + NUMBER + r'\s+to\s+' + CURRENCY + r'\s*' + NUMBER, re.I)
 DMY = re.compile(r'\b(\d{2})-(\d{2})-(\d{4})\b')
@@ -112,8 +113,11 @@ class RuleExtractor:
         if not credit and not DEBIT.search(text) and not receipt:
             return None
         amend = AMEND.search(text)
-        m = _amount_match(text)
-        if amend:
+        total = TOTAL.search(text) if receipt else None
+        m = total or _amount_match(text)
+        if total:
+            currency, value, old = _currency((total.group(1) or 'INR').upper()), _number(total.group(2)), None
+        elif amend:
             currency, value, old = _currency(amend.group(3)), _number(amend.group(4)), _number(amend.group(2))
         elif m:
             currency, value, old = _currency(m.group(1)), _number(m.group(2)), None
@@ -135,7 +139,7 @@ class RuleExtractor:
         hint = {'merchant': merchant, 'event_date': extracted['event_date']}
         if re.search(r'\bcancell?ed\b', text, re.I):
             return _candidate('CANCEL', extracted, confidence, hint | {'amount': extracted['amount']})
-        if amend:
+        if amend and not total:
             return _candidate('AMEND', extracted, confidence, hint | {'amount': _money(sign * old)})
         return _candidate('CREATE', extracted, confidence)
 
@@ -167,7 +171,8 @@ class GeminiExtractor:
             if not api_key:
                 raise RuntimeError('EXTRACTOR=gemini needs GEMINI_API_KEY in .env')
             from google import genai
-            client = genai.Client(api_key=api_key)
+            client = genai.Client(api_key=api_key, http_options={
+                'timeout': 7500, 'retry_options': {'attempts': 1}})
         self.client = client
 
     def extract(self, evidence: dict, image_bytes: bytes | None = None) -> dict | None:

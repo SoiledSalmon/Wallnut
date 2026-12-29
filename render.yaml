@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: wallnut-demo
+    runtime: docker
+    plan: free
+    region: singapore
+    autoDeployTrigger: checksPass
+    healthCheckPath: /healthz
+    envVars:
+      - key: POSTGRES_URL
+        sync: false
+      - key: MONGO_URL
+        sync: false
+      - key: SESSION_MINUTES
+        value: "30"
+      - key: EXTRACTOR
+        value: rules
+      - key: AI_SESSION_LIMIT
+        value: "0"
+      - key: AI_DAILY_LIMIT
+        value: "0"

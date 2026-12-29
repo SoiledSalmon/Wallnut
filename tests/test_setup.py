@@ -1,3 +1,4 @@
+from hashlib import sha256
 from datetime import date
 from pathlib import Path
 
@@ -6,6 +7,18 @@ import pytest
 from buyorwait.config import load_settings
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_seed_cli_requires_persistent_evidence_before_reset(monkeypatch, capsys):
+    from buyorwait import seed
+
+    monkeypatch.setenv('MONGO_URL', '')
+    monkeypatch.setattr('sys.argv', ['seed', '--reset'])
+    monkeypatch.setattr(seed, 'pg_connect', lambda url: pytest.fail('unexpected PostgreSQL access'))
+    with pytest.raises(SystemExit) as error:
+        seed.main()
+    assert error.value.code == 2
+    assert 'MONGO_URL' in capsys.readouterr().err
 
 
 def test_schema_loads_sixteen_tables(pg):
@@ -32,9 +45,12 @@ def test_settings_blank_as_of_is_today(monkeypatch):
     assert load_settings().as_of() == date.today()
 
 
-def test_sql_files_are_verbatim():
-    src = Path(r'C:\Users\Ananth\Downloads')
-    if not (src / 'schema_1.sql').exists():
-        pytest.skip('master doc sources not on this machine')
-    for a, b in [('schema_1.sql', 'schema.sql'), ('test_data.sql', 'test_data.sql'), ('run_tests.sql', 'run_tests.sql')]:
-        assert (src / a).read_bytes() == (ROOT / 'db' / b).read_bytes()
+def test_original_sql_files_are_verbatim():
+    # Byte fingerprints of the academic scripts at b45c761.
+    expected = {
+        'schema.sql': '4507a3433e630d81ea0aac4ce6eb4cf24838d8217dffae12825518fb18c7c00e',
+        'test_data.sql': '8dc2a5744633ee974177711d7b0abaa41cdfedb891309f755f87eed031a312dc',
+        'run_tests.sql': '46bcdedca8fc20c7684cb61b8f47a872b1e80e98069000da8e0ca65384f59062',
+    }
+    for name, digest in expected.items():
+        assert sha256((ROOT / 'db' / name).read_bytes()).hexdigest() == digest, name

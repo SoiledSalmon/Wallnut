@@ -66,11 +66,11 @@ def test_create_request_links_event_option_evidence(db):
     req = pg.execute('SELECT * FROM REQUESTS r JOIN FINANCIAL_EVENTS e USING (event_id) WHERE request_id=%s', (rid,)).fetchone()
     assert (req['status'], req['amount'], req['event_date']) == ('PROPOSED', Decimal('-5000.00'), AS_OF)
     opts = s.list_options(pg, rid)
-    assert [(o['plan_type'], o['tenure_months']) for o in opts] == [('FULL', 0)]
+    assert [(o['plan_type'], o['tenure_months']) for o in opts] == [('FULL', 0), ('EMI', 3), ('BNPL', 3)]
     ev = mongo.raw_evidence.find_one({'_id': __import__('bson').ObjectId(req['source_doc_id'])})
     assert ev['kind'] == 'FORM' and ev['status'] == 'PROMOTED'
     oid = s.add_payment_option(pg, rid, 'EMI', 3, 1200, Decimal('199'))
-    assert len(s.list_options(pg, rid)) == 2 and oid
+    assert len(s.list_options(pg, rid)) == 3 and oid
     assert [r['request_id'] for r in s.list_requests(pg, uid)] == [rid]
 
 
@@ -78,6 +78,10 @@ def test_decide_returns_ninety_forecast_rows_and_elapsed(db):
     pg, mongo = db
     uid = user_with_income(pg, mongo)
     rid = s.create_request(pg, mongo, uid, Decimal('5000'), 1, date(2026, 12, 31), 'Headphones', AS_OF)
+    # One historical credit alone cannot fund later monthly savings goals.
+    first = s.decide(pg, rid, AS_OF)
+    assert first['decision']['affordability_status'] == 'WAIT'
+    pg.execute("UPDATE financial_events SET recurrence_interval='MONTHLY' WHERE event_type='INCOME'")
     d = s.decide(pg, rid, AS_OF)
     assert d['decision']['affordability_status'] == 'SAFE_NOW'
     assert len(d['forecast']) == 90 and d['elapsed_ms'] >= 0

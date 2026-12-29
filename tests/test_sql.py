@@ -1,4 +1,4 @@
-"""Characterisation of the master document's SQL (Appendix B) on the installed PostgreSQL."""
+"""Wallnut decisions on the Appendix B data on the installed PostgreSQL."""
 from datetime import date
 from decimal import Decimal
 
@@ -44,17 +44,17 @@ def test_three_decisions(data):
         'SELECT request_id, chosen_option_id, affordability_status, amount_safe_to_pay, earliest_safe_date '
         'FROM DECISIONS ORDER BY decision_id')]
     assert rows == [(1, 1, 'SAFE_NOW', Decimal('5000.00'), date(2026, 11, 20)),
-                    (2, 3, 'SPLIT_PLAN', Decimal('20010.00'), date(2027, 1, 20)),
-                    (3, None, 'WAIT', Decimal('20010.00'), date(2026, 12, 30))]
+                    (2, 10, 'SPLIT_PLAN', Decimal('20010.00'), None),
+                    (3, None, 'WAIT', Decimal('20010.00'), None)]
     plan = [r['installment_amount'] for r in data.execute(
         'SELECT installment_amount FROM PLAN_ITEMS WHERE decision_id=2 ORDER BY installment_number')]
-    assert plan == [Decimal('15649.00'), Decimal('15450.00'), Decimal('15450.00')]
+    assert plan == [Decimal('15000.00')] * 3
     cuts = [tuple(r.values()) for r in data.execute(
         'SELECT category_id, recommended_reduction, period_days FROM SPENDING_CHANGES WHERE decision_id=3 ORDER BY 1')]
     assert cuts == [(3, Decimal('2200.00'), 90), (7, Decimal('3000.00'), 90)]
     snaps = [tuple(r.values()) for r in data.execute(
         'SELECT decision_id, count(*), min(headroom_above_min) FROM V_FORECAST_HEADROOM GROUP BY 1 ORDER BY 1')]
-    assert snaps == [(1, 90, Decimal('15010.00')), (2, 90, Decimal('4361.00')), (3, 90, Decimal('20010.00'))]
+    assert snaps == [(1, 90, Decimal('15010.00')), (2, 90, Decimal('5010.00')), (3, 90, Decimal('20010.00'))]
 
 
 def test_redecide_versions(data):

@@ -37,6 +37,8 @@ def pg():
 
 @pytest.fixture(scope='session')
 def _mongo_client():
+    if os.getenv('WALLNUT_CI_MONGO')=='1' and os.getenv('GITHUB_ACTIONS')=='true':
+        return mongo_client('mongodb://127.0.0.1:27017')
     return mongo_client('')
 
 

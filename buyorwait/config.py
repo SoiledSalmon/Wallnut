@@ -18,6 +18,10 @@ class Settings:
     extractor: str          # rules | gemini
     gemini_api_key: str
     as_of_date: date | None  # None = today
+    session_minutes: int = 60
+    ai_session_limit: int = 5
+    ai_daily_limit: int = 25
+    public: bool = False
 
     def as_of(self) -> date:
         return self.as_of_date or date.today()
@@ -29,7 +33,12 @@ def load_settings() -> Settings:
     extractor = os.getenv('EXTRACTOR', 'rules').strip() or 'rules'
     if extractor not in ('rules', 'gemini'):
         raise ValueError('EXTRACTOR must be rules or gemini')
-    return Settings(postgres_url=os.getenv('POSTGRES_URL', '').strip(),
+    minutes = int(os.getenv('SESSION_MINUTES', '60'))
+    if not 1 <= minutes <= 1440:
+        raise ValueError('SESSION_MINUTES must be between 1 and 1440')
+    return Settings(ai_session_limit=int(os.getenv("AI_SESSION_LIMIT", "5")),
+                    ai_daily_limit=int(os.getenv("AI_DAILY_LIMIT", "25")),
+                    session_minutes=minutes, postgres_url=os.getenv('POSTGRES_URL', '').strip(),
                     mongo_url=os.getenv('MONGO_URL', '').strip(),
                     extractor=extractor,
                     gemini_api_key=os.getenv('GEMINI_API_KEY', '').strip(),

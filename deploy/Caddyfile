@@ -1,0 +1,13 @@
+{
+    admin off
+    auto_https disable_redirects
+}
+
+{$DEMO_HOST} {
+    tls {
+        issuer acme {
+            disable_http_challenge
+        }
+    }
+    reverse_proxy 127.0.0.1:8000
+}

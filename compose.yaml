@@ -1,0 +1,64 @@
+name: wallnut
+services:
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["443:443"]
+    environment:
+      DEMO_HOST: ${DEMO_HOST:?Set the demo DNS hostname}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    network_mode: service:gateway
+    command: ["postgres", "-c", "listen_addresses=127.0.0.1"]
+    environment:
+      POSTGRES_PASSWORD: ${PG_ADMIN:?Generate a PostgreSQL admin secret}
+      POSTGRES_DB: wallnut
+      APP_KEY: ${PG_APP:?Generate a PostgreSQL application secret}
+    volumes:
+      - ledger:/var/lib/postgresql/data
+      - ./deploy/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "wallnut"]
+      interval: 5s
+      retries: 24
+  mongo:
+    image: mongo:8
+    restart: unless-stopped
+    network_mode: service:gateway
+    command: ["mongod", "--bind_ip", "127.0.0.1", "--wiredTigerCacheSizeGB", "0.25"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ADMIN:?Generate a MongoDB admin secret}
+      APP_KEY: ${MONGO_APP:?Generate a MongoDB application secret}
+    volumes:
+      - evidence:/data/db
+      - ./deploy/init.js:/docker-entrypoint-initdb.d/init.js:ro
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand({ping:1})"]
+      interval: 10s
+      timeout: 8s
+      retries: 12
+  app:
+    build: .
+    restart: unless-stopped
+    network_mode: service:gateway
+    depends_on:
+      postgres: {condition: service_healthy}
+      mongo: {condition: service_healthy}
+    environment:
+      POSTGRES_URL: postgresql://wallnut:${PG_APP:?Missing PostgreSQL secret}@127.0.0.1/wallnut
+      MONGO_URL: mongodb://wallnut:${MONGO_APP:?Missing MongoDB secret}@127.0.0.1/admin
+      SESSION_MINUTES: "30"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz',timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 4
+volumes:
+  ledger:
+  evidence:
+  certificates:

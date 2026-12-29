@@ -110,12 +110,13 @@ def main():
     parser.add_argument('--reset', action='store_true', help='drop and rebuild both databases first')
     args = parser.parse_args()
     settings = load_settings()
-    conn = pg_connect(settings.postgres_url)
-    info = seed(conn, mongo_db(mongo_client(settings.mongo_url)), settings.as_of(), args.reset)
-    print(f'Seeded user {info["user_id"]} with {len(info["inbox"])} inbox items.')
     if not settings.mongo_url:
-        print('Note: MONGO_URL is empty, so MongoDB is in-memory and this seed is lost when this command exits. '
-              'The web app re-seeds automatically on start in that mode.')
+        parser.error('Set MONGO_URL so the web app can access the seeded evidence after this command exits.')
+    with mongo_client(settings.mongo_url) as client:
+        client.admin.command('ping')
+        with pg_connect(settings.postgres_url) as conn:
+            info = seed(conn, mongo_db(client), settings.as_of(), args.reset)
+    print(f'Seeded user {info["user_id"]} with {len(info["inbox"])} inbox items.')
 
 
 if __name__ == '__main__':
