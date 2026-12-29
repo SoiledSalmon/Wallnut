@@ -69,6 +69,8 @@ $env:WALLNUT_TEST_URL = 'https://REPLACE-WITH-THE-DEPLOYED-HOST'
 try { node tests/browser.cjs } finally { Remove-Item Env:WALLNUT_TEST_URL }
 ```
 
+Chrome is the default. For Microsoft Edge, set WALLNUT_BROWSER=msedge in the test shell.
+
 The suite uses temporary fictional visitors, closes them after successful checks, and writes screenshots to ignored .wallnut storage. It covers desktop widths 1440 and 1024, touch widths 390 and 320, automated accessibility rules, keyboard focus, mock slow and failed starts, receipts, duplicate resolution, decision comparisons, audit edits, restoration and visitor isolation. The simulations do not measure a provider cold start. Check that separately after idle time. Verify physical touch and screen reader behavior before claiming device or accessibility conformance.
 
 ## Operation and rollback

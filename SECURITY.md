@@ -4,7 +4,7 @@ Wallnut is intended for fictional sample data. The web app isolates temporary de
 
 **Data at risk.** Messages, receipt images, extracted details, financial records, audit history, prompts, credentials and connection strings must stay out of public reports, screenshots, logs and example fixtures. Synthetic examples are appropriate. The public demo must make temporary retention, reset and any external AI processing clear.
 
-**Reporting.** Please report suspected cross-session disclosure, unexpected data loss, exposed credentials or similar concerns privately to the maintainers. Use [GitHub private vulnerability reporting](https://github.com/SoiledSalmon/Walnut/security/advisories/new) when enabled. No dedicated reporting address or response deadline has been published. Avoid posting sensitive reproduction details in public issues.
+**Reporting.** Please report suspected cross-session disclosure, unexpected data loss, exposed credentials or similar concerns privately to the maintainers. Use [GitHub private vulnerability reporting](https://github.com/SoiledSalmon/Wallnut/security/advisories/new) when enabled. No dedicated reporting address or response deadline has been published. Avoid posting sensitive reproduction details in public issues.
 
 A useful private report identifies the affected version, expected boundary, observed impact and a minimal example using fictional data. The [public demo requirements](docs/public-demo.md) describe the intended security boundaries.
 

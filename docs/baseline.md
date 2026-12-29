@@ -6,7 +6,7 @@ This is a snapshot of observed code and test expectations. It is separate from t
 
 ## Safety notes
 
-**Current behavior.** The web app now creates temporary visitor stores and supports per-visitor Start Over. The startup reset and shared profile selector described below have been removed. See [local setup](../README.md#running-the-current-prototype). Explicit resets and the PostgreSQL test fixture remain destructive.
+**Current behavior.** The web app now creates temporary visitor stores and supports per-visitor Start Over. The startup reset and shared profile selector described below have been removed. See [local setup](../README.md#run-on-windows). Explicit resets and the PostgreSQL test fixture remain destructive.
 
 **At the time of the audit**
 
@@ -52,6 +52,8 @@ These are expected legacy outputs, not independently reproduced results or immut
 ## Release candidate verification
 
 The original 32.5 / 100 estimate applied only to the prototype. The discrepancies above describe that version. Track the current build by reproducible checks instead of an estimated percentage.
+
+At revision d66a7da a fresh Windows clone passed **124 tests with zero skips**. The public-profile capacity test started 16 separate visitors, checked their forecasts, refused a seventeenth and cleaned up expired stores. This tests the application limit, not hosted latency or memory capacity. Edge passed at 320, 390, 1024 and 1440 pixels. [Linux CI](https://github.com/SoiledSalmon/Wallnut/actions/runs/52566887650) passed the database suite, Compose and Caddy checks, Docker build, Chrome journey with Tesseract under a 512 MiB container limit and dependency audit with the documented Pillow exception.
 
 | Area | Current evidence |
 | --- | --- |

@@ -47,7 +47,7 @@ Open **Under the Hood → Evidence** to compare the prepared AirNet email with t
 
 ### Hosted release
 
-A [dedicated remote server](docs/release.md#separate-linux-server-option) can run the app, PostgreSQL, MongoDB and HTTPS gateway together. Use the [release runbook](docs/release.md) for the Docker entry point, deployment automation, monitoring, budget controls and rollback. The hosted profile requires persistent databases, disables external AI, and uses a 30-minute demo lifetime in the Blueprint. Run the browser checks with WALLNUT_TEST_URL set only for a deployed HTTPS origin.
+A [dedicated remote server](docs/release.md#separate-linux-server-option) can run the app, PostgreSQL, MongoDB and HTTPS gateway together. Use the [release runbook](docs/release.md) for the Docker entry point, deployment automation, monitoring, budget controls and rollback. The hosted profile requires persistent databases, [disables external AI by default](docs/release.md#optional-gemini-verification), and uses a 30-minute demo lifetime in the Blueprint. Run the browser checks with WALLNUT_TEST_URL set only for a deployed HTTPS origin.
 
 ### Bring your own databases
 
