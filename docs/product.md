@@ -1,6 +1,12 @@
 # Product and experience
 
-[Wallnut](../README.md) · Release requirements
+[Wallnut](../README.md) · Frozen local scope · [Open work](../TODO.md)
+
+## Scope freeze
+
+The current milestone covers the finance experience below, [financial rules](affordability.md), [transaction and AI behavior](transactions.md), [Under the Hood](under-the-hood.md) and isolated local sessions. The reference environment is Windows x64. The default demo must work without an AI account after installation. The simulation uses Asha, INR and 20 November 2026. Separate browser profiles have independent temporary data. Start Over restores one profile’s demo. Expired sessions cannot be resumed.
+
+Allowed work includes correcting behavior, regression tests, reliability, accessibility, verification and documentation within these boundaries. Additional features and deployment work are deferred. A milestone is complete when the agreed workflows meet their acceptance examples, the [local backlog](../TODO.md) is resolved and the [demo](demo.md) is reproducible on a fresh clone. A percentage alone is insufficient.
 
 ## Audience and promise
 

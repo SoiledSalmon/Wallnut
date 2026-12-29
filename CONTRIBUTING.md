@@ -1,6 +1,8 @@
 # Contributing to Wallnut
 
-The [project overview](README.md) indexes the agreed release requirements. The [baseline](docs/baseline.md) identifies current gaps and unresolved decisions. A proposal that changes financial meaning, visitor privacy, operating cost or release scope deserves explicit maintainer agreement.
+The [local feature scope](docs/product.md) is frozen. Pick an open [TODO](TODO.md) item and reference its ID in the pull request. New features and changes to agreed financial meaning require an explicit scope decision. The [baseline](docs/baseline.md) maps the code and verification evidence.
+
+For a defect, capture the failing example and its expected result in a regression test. Run the [local checks](README.md#local-commands) relevant to the change. Include results and any skipped checks. Mark a task complete only when its acceptance criteria hold and link the evidence. Keep the [demo walkthrough](docs/demo.md) aligned with any intentional change to sample results.
 
 ## Issues and proposals
 

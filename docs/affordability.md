@@ -48,7 +48,7 @@ Changes to price, date or tenure reveal the resulting decision, costs and before
 - An existing shortfall leaves zero safe capacity. The warning distinguishes the original shortfall from the additional impact of the purchase.
 - Re-evaluation produces a distinct historical decision. Exploring a scenario does not silently create an expense or distort earlier forecasts.
 
-The [baseline](baseline.md) records earlier financial definitions and legacy examples. The rules below supersede them.
+The rules below define the frozen financial behavior. See the [baseline](baseline.md) for verification history and [open financial defects](../TODO.md) for known deviations.
 
 ## Phase 2 implementation rules
 

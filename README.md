@@ -2,15 +2,31 @@
 
 **Can I afford this purchase, and when?** Wallnut is a personal finance simulator for exploring that question with fictional money. A visitor can see what rent, bills, a savings goal and an installment plan mean for the same purchase.
 
-**Status — in development.** The web app opens on Asha’s dashboard with an affordability checker, interactive forecast, saved decisions, editable goals and isolated temporary sessions. Transactions, spending insights and optional Gemini briefings are available locally. Under the Hood is available in the demo. The [release runbook](docs/release.md) covers the free-tier deployment and public verification. No public URL has been verified.
+**Local demo ready · feature scope frozen.** The team is fixing correctness and reliability issues in the [agreed scope](docs/product.md). Start here to run the app, then follow the [five-minute demo](docs/demo.md). See [TODO.md](TODO.md) for known issues and acceptance checks. Use fictional data only.
 
 ## Run on Windows
 
-Double-click **[Wallnut.cmd](Wallnut.cmd)**. The launcher starts local PostgreSQL and MongoDB and opens [Wallnut](http://127.0.0.1:8000) in your browser. Keep the terminal open. To stop, press **Ctrl+C**, wait for the server to stop and answer **Y** if Windows asks to terminate the batch job.
+On **Windows x64**, install [Git](https://git-scm.com/downloads/win), [Python](https://www.python.org/downloads/windows/) and [Node.js with npm](https://nodejs.org/en/download). Make sure the commands below work in a new PowerShell window. The verified versions were Python 3.14.11 and Node.js 26.12.1. Allow internet access for the first run.
 
-The launcher uses Windows x64, Python and Node.js with npm. The first run on a new machine needs internet access for Python packages, the PostgreSQL binary and the cached MongoDB runtime. The local setup was tested with Python 3.14, Node.js 26, PostgreSQL 16 and MongoDB 8. No database service, API key, manual seed or .env file is needed. Use only fictional data.
+```powershell
+git --version
+python --version
+node --version
+npm.cmd --version
+git clone https://github.com/SoiledSalmon/Wallnut.git
+Set-Location Wallnut
+.\Wallnut.cmd
+```
 
-From PowerShell in the repository, run one command at a time.
+Already cloned? Open the repository folder and double-click **[Wallnut.cmd](Wallnut.cmd)**. It provisions Python packages, PostgreSQL 16 and MongoDB 8, prepares fictional data and opens [http://127.0.0.1:8000](http://127.0.0.1:8000). No separate database installation, manual seed, Docker, API key or `.env` is required for this path.
+
+**Check the first screen.** Asha should have ₹33,510 in current balance and ₹20,010 safe to spend on 20 November 2026. Choose **Check affordability** for the laptop. Expect **Split Plan**. If someone has already changed the demo, **Start Over** clears this browser profile’s demo, including other tabs.
+
+Keep the terminal open. To stop, press **Ctrl+C**, wait for shutdown and answer **Y** if Windows asks to terminate the batch job. Stop the current launcher before running another mode.
+
+### Local commands
+
+From PowerShell in the repository, run one command at a time. Browser checks require installed Chrome by default. Leave `WALLNUT_TEST_URL` unset for local checks.
 
 | Command | Purpose |
 | --- | --- |
@@ -22,6 +38,17 @@ From PowerShell in the repository, run one command at a time.
 The launcher binds to loopback ports 8000 (app), 55927 (PostgreSQL) and 27927 (MongoDB). If a port is occupied, stop the previous launcher first. The app defaults to local extraction rules. Database files, logs and local passwords live in the ignored `.wallnut` directory. Keep it private and keep its keys together with its data. Python packages and the cached MongoDB runtime live in `.venv`. For dependency changes run `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`.
 
 Use a separate browser profile or private window for a second visitor. Tabs in one profile share the demo. The simulation uses 20 November 2026, with a one-hour session by default. Start Over asks for confirmation. Expired sessions are inaccessible and cleaned up every minute while the app runs.
+
+### Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| A version command fails | Check that the corresponding program is on PATH, reopen PowerShell and retry the version command. |
+| First launch takes time | Leave the terminal open for downloads. If a download fails, restore network access and rerun the launcher. |
+| The browser stays closed | Wait for the server to start, then open the loopback URL above. |
+| Port occupied, PostgreSQL already running or log locked | Check for an existing Wallnut terminal. Stop that instance normally before retrying. Preserve the database directory and keys. |
+| Receipt text is missing | Use manual review. The [demo guide](docs/demo.md) includes an example that works without OCR. |
+| A dependency is missing after pulling changes | Stop the app, refresh the Python packages using the command above and restart. |
 
 ### Try a transaction
 
@@ -60,16 +87,6 @@ For a manually configured server, install `requirements.txt`, copy `.env.example
 - `POST /api/session` opens or resumes the demo with an HttpOnly cookie. Data routes reject missing, retired or expired sessions with HTTP 410. `POST /api/session/reset` requires JSON `{"confirm": true}`. Creating a replacement leaves the old session active until the new sample is ready.
 - **Destructive tests.** Set `TEST_POSTGRES_URL` only to a disposable scratch database. The fixture drops and recreates it. Run `python -m pytest tests/test_sessions.py` for isolation, expiry and recovery checks. The old standalone seed CLI targets the academic prototype and its `--reset` option destroys the public schema and the `buyorwait` MongoDB database. It is unnecessary for the web demo.
 
-## Trying the planner
-
-Choose **Check affordability** on the dashboard to save a decision for the sample laptop. For a read-only comparison, open Purchase planner, select Laptop and choose Preview. Try a price of ₹30,000 and Wait one month to compare full payment after November. Preview leaves the ledger and history unchanged. Decide saves a version of the original purchase. See [the financial rules and reference results](docs/affordability.md#phase-2-implementation-rules).
-
-## The first visit
-
-A visitor lands on Asha’s populated dashboard with a purchase checker ready to try. They compare paying for a laptop today, splitting the cost or waiting for salary. They can change the date, inspect the resulting balance and see which commitment changed the answer. Start Over restores Asha’s original situation for that visitor alone.
-
-A curious visitor can open **Under the Hood** from that same decision and trace it back to the messages, verified transactions, queries and stored decision that produced it.
-
 ## Project documentation
 
 | Document | Question it answers |
@@ -79,11 +96,13 @@ A curious visitor can open **Under the Hood** from that same decision and trace 
 | [Transactions and AI](docs/transactions.md) | What happens to receipts, messages, corrections, recurring payments and AI suggestions? |
 | [Under the Hood](docs/under-the-hood.md) | What can visitors inspect and verify in their own session? |
 | [Public demo requirements](docs/public-demo.md) | What must hold for privacy, reliability, cost and release readiness? |
-| [Repository baseline](docs/baseline.md) | What exists, what was checked, and what decisions remain open? |
+| [Demo walkthrough](docs/demo.md) | Which actions demonstrate each result and how can I recover between presentations? |
+| [Current baseline](docs/baseline.md) | Which code owns each behavior and what has been verified? |
+| [Local backlog](TODO.md) | What is still broken or unverified, and what counts as fixed? |
 | [Contribution expectations](CONTRIBUTING.md) | What evidence belongs with a proposed change? |
 | [Security and data handling](SECURITY.md) | What information must stay private? |
 
-The five product documents define the agreed release. The baseline describes the earlier implementation. Where they differ, the product documents define success. Open questions are explicitly marked. No prior chat, course handout or external design brief is required.
+The product, affordability, transactions and Under the Hood documents define local acceptance. The baseline describes observed behavior. The backlog tracks gaps. Public operation and the release runbook are separate references outside this milestone.
 
 ## Project boundaries
 

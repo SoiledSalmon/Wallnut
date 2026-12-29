@@ -1,6 +1,8 @@
 # Transactions and AI
 
-[Wallnut](../README.md) · Release requirements
+[Wallnut](../README.md) · Frozen local requirements · [Known interpretation issues](../TODO.md)
+
+**Review before confirming.** The current rules can misread refunds, unsuccessful payments and slash-separated dates. Compare the proposed direction, date, currency and linked transaction with the original. Discard an incorrect cancellation or amendment. The requirements below describe intended behavior.
 
 ## Financial records
 
