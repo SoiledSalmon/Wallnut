@@ -9,6 +9,23 @@ from buyorwait.config import load_settings
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def test_launcher_rechecks_installed_versions(tmp_path, monkeypatch):
+    import json
+    import dev
+
+    monkeypatch.setattr(dev, 'LOCAL', tmp_path)
+    monkeypatch.setattr(dev, 'PG', tmp_path)
+    (tmp_path / 'pg_ctl.exe').touch()
+    assert not dev.dependencies_ready()
+    for name, version in dev.PACKAGES.items():
+        manifest = tmp_path / 'node_modules' / name / 'package.json'
+        manifest.parent.mkdir(parents=True)
+        manifest.write_text(json.dumps({'version':version}))
+    assert dev.dependencies_ready()
+    manifest.write_text('{"version":"old"}')
+    assert not dev.dependencies_ready()
+
+
 def test_seed_cli_requires_persistent_evidence_before_reset(monkeypatch, capsys):
     from buyorwait import seed
 

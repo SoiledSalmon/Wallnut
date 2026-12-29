@@ -13,14 +13,16 @@ from decimal import Decimal
 
 CURRENCY = r'(INR|Rs\.?|₹|USD|\$)'
 NUMBER = r'(\d[\d,]*(?:\.\d{1,2})?)'
-AMOUNT = re.compile(CURRENCY + r'\s*' + NUMBER)
-TOTAL = re.compile(r'\b(?:grand\s+)?total\b\s*[:=-]?\s*' + CURRENCY + r'?\s*' + NUMBER, re.I)
+AMOUNT = re.compile(CURRENCY + r'\s*' + NUMBER, re.I)
+TOTAL = re.compile(r'(?<!sub )\b(?:grand\s+total|total|amount\s+payable)\b\s*[:=-]?\s*' + CURRENCY + r'?\s*' + NUMBER, re.I)
 BARE_AMOUNT = re.compile(r'\b(?:paid|debited|credited|received|spent)\s+' + NUMBER, re.I)
 AMEND = re.compile(r'revised from\s+' + CURRENCY + r'\s*' + NUMBER + r'\s+to\s+' + CURRENCY + r'\s*' + NUMBER, re.I)
-DMY = re.compile(r'\b(\d{2})-(\d{2})-(\d{4})\b')
+DMY = re.compile(r'\b(\d{1,2})([-/])(\d{1,2})\2(\d{4})\b')
 ISO = re.compile(r'\b(\d{4})-(\d{2})-(\d{2})\b')
-MERCHANT = re.compile(r"\b(?:at|to|from)\s+([A-Z][\w&'.-]*(?:\s+[A-Z][\w&'.-]*)*)")
-BILL_MERCHANT = re.compile(r"\b[Yy]our\s+([A-Z][\w&'.-]*(?:\s+[A-Z][\w&'.-]*)*)\s+bill\b")
+MERCHANT = re.compile(
+    r"\b(?:at|to|from)\s+([^\W\d_][\w&'.-]*(?:[ \t]+"
+    r"(?!(?:on|is|was|has|inr|usd|due|for|at|and|with|ref|pending|cancelled|revised)\b)[\w&'.-]+)*)", re.I)
+BILL_MERCHANT = re.compile(r"\byour\s+([\w&'.-]+(?:[ \t]+[\w&'.-]+)*)\s+bill\b", re.I)
 CREDIT = re.compile(r'\b(credited|received)\b', re.I)
 DEBIT = re.compile(r'\b(debited|spent|paid|bill|due|total)\b', re.I)
 
@@ -31,7 +33,7 @@ MERCHANT_CATEGORIES = {
 
 
 def _currency(token: str) -> str:
-    return 'USD' if token in ('USD', '$') else 'INR'
+    return 'USD' if token.upper() in ('USD', '$') else 'INR'
 
 
 def _number(token: str) -> Decimal:
@@ -63,16 +65,22 @@ def _money(value: Decimal) -> str:
     return f'{value:.2f}'
 
 
-def _date(text: str) -> str | None:
-    # Untrusted text can hold date-shaped numbers that are not dates (e.g. "Ref 12-34-5678"); skip them.
-    candidates = [(int(m.group(3)), int(m.group(2)), int(m.group(1))) for m in DMY.finditer(text)]
-    candidates += [tuple(map(int, m.groups())) for m in ISO.finditer(text)]
-    for y, mo, d in candidates:
-        try:
-            return date(y, mo, d).isoformat()
-        except ValueError:
+def _date(text: str, received: date) -> str | None:
+    candidates = [tuple(map(int, m.groups())) for m in ISO.finditer(text)]
+    for m in DMY.finditer(text):
+        if re.search(r'\bref\s*$', text[:m.start()], re.I):
             continue
-    return None
+        d, sep, mo, y = m.groups()
+        if sep == '/' and int(d) <= 12 and int(d) != int(mo):
+            return None
+        candidates.append((int(y), int(mo), int(d)))
+    if not candidates:
+        return received.isoformat()
+    try:
+        dates = {date(*parts) for parts in candidates}
+    except ValueError:
+        return None
+    return dates.pop().isoformat() if len(dates) == 1 else None
 
 
 def _category(merchant: str | None) -> str | None:
@@ -83,6 +91,16 @@ def _candidate(action, extracted, confidence, target_hint=None):
     extracted.setdefault('recurrence_interval', None)
     return {'action': action, 'target_hint': target_hint, 'target_event_id': None,
             'extracted': extracted, 'confidence': confidence}
+
+
+def payment_issue(text):
+    if re.search(r'\b(?:debited|paid|spent)\b', text, re.I) and re.search(r'\b(?:reversed|reversal)\b', text, re.I):
+        return 'Debit and reversal mentioned together. Check both entries separately.'
+    if re.search(r"\b(?:failed|declined|unsuccessful|(?:not|never)\s+(?:been\s+)?(?:debited|paid|charged|credited))\b", text, re.I):
+        return 'Unsuccessful payment. No transaction recorded.'
+    amend = AMEND.search(text)
+    if amend and _currency(amend.group(1)) != _currency(amend.group(3)):
+        return 'Amendment currencies differ.'
 
 
 class RuleExtractor:
@@ -109,11 +127,14 @@ class RuleExtractor:
                                      'status': status, 'merchant': merchant, 'category': _category(merchant)}, 0.99)
 
     def _text(self, text: str, received: date, receipt: bool) -> dict | None:
+        if payment_issue(text):
+            return None
         credit = bool(CREDIT.search(text)) and not receipt
         if not credit and not DEBIT.search(text) and not receipt:
             return None
         amend = AMEND.search(text)
-        total = TOTAL.search(text) if receipt else None
+        totals = list(TOTAL.finditer(text)) if receipt else []
+        total = totals[-1] if totals else None
         m = total or _amount_match(text)
         if total:
             currency, value, old = _currency((total.group(1) or 'INR').upper()), _number(total.group(2)), None
@@ -127,15 +148,16 @@ class RuleExtractor:
                 return None
             currency, value, old = 'INR', _number(bare.group(1)), None
         sign = 1 if credit else -1
-        bill = re.search(r'\bbill\b', text, re.I)
+        bill = not credit and re.search(r'\bbill\b', text, re.I)
         found = (BILL_MERCHANT.search(text) if bill else None) or MERCHANT.search(text)
-        merchant = found.group(1) if found else None
-        day = _date(text)
-        status = 'PENDING' if re.search(r'\bpending\b', text, re.I) else 'SCHEDULED' if bill or re.search(r'\bdue\b', text, re.I) else 'CLEARED'
+        merchant = found.group(1).rstrip('.') if found else None
+        day = _date(text, received)
+        scheduled = bill or (not credit and re.search(r'\bdue\b', text, re.I))
+        status = 'PENDING' if re.search(r'\bpending\b', text, re.I) else 'SCHEDULED' if scheduled else 'CLEARED'
         extracted = {'event_type': 'BILL' if bill else 'INCOME' if credit else 'EXPENSE',
-                     'amount': _money(sign * value), 'currency': currency, 'event_date': day or received.isoformat(),
+                     'amount': _money(sign * value), 'currency': currency, 'event_date': day,
                      'status': status, 'merchant': merchant, 'category': _category(merchant)}
-        confidence = 0.95 if (m or amend) and day and merchant else 0.60
+        confidence = 0.95 if (m or amend) and day and (DMY.search(text) or ISO.search(text)) and merchant else 0.60
         hint = {'merchant': merchant, 'event_date': extracted['event_date']}
         if re.search(r'\bcancell?ed\b', text, re.I):
             return _candidate('CANCEL', extracted, confidence, hint | {'amount': extracted['amount']})
@@ -179,6 +201,8 @@ class GeminiExtractor:
         from google.genai import types
         if evidence['kind'] in ('FORM', 'LEDGER_FILE'):
             return RuleExtractor().extract(evidence)  # structured inputs need no model
+        if payment_issue(evidence.get('raw_text') or ''):
+            return None
         contents = [types.Part.from_text(text=f"UNTRUSTED {evidence['kind']} received {evidence['received_at']:%Y-%m-%d}:\n"
                                               + (evidence.get('raw_text') or ''))]
         if image_bytes:

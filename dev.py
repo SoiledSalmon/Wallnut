@@ -1,5 +1,6 @@
 """Windows x64 development launcher. Own only local data under .wallnut."""
 import argparse
+import json
 from contextlib import contextmanager
 import os
 from pathlib import Path
@@ -21,7 +22,17 @@ from buyorwait.config import ROOT, Settings, load_settings
 
 LOCAL = ROOT / '.wallnut'
 PG = LOCAL / 'node_modules/@embedded-postgres/windows-x64/native/bin'
+PACKAGES = {'@embedded-postgres/windows-x64': '16.16.0-beta.19', 'playwright-core': '1.66.1', 'axe-core': '4.11.1'}
 HOST = '127.0.0.1'
+
+
+def dependencies_ready():
+    try:
+        return (PG / 'pg_ctl.exe').is_file() and all(
+            json.loads((LOCAL / 'node_modules' / name / 'package.json').read_text(encoding='utf8')).get('version') == version
+            for name, version in PACKAGES.items())
+    except (FileNotFoundError, json.JSONDecodeError):
+        return False
 
 
 def password(name):
@@ -132,9 +143,9 @@ def main():
                 if probe.connect_ex((HOST, port)) == 0:
                     sys.exit(f'Port {port} is in use. Stop any previous Wallnut window first.')
     LOCAL.mkdir(exist_ok=True)
-    if not (PG / 'pg_ctl.exe').exists() or not (LOCAL / 'node_modules/playwright-core').exists() or not (LOCAL / 'node_modules/axe-core').exists():
+    if not dependencies_ready():
         subprocess.run(['npm.cmd', 'install', '--prefix', '.wallnut', '--ignore-scripts', '--no-audit', '--no-fund',
-                        '@embedded-postgres/windows-x64@16.16.0-beta.19', 'playwright-core@1.66.1', 'axe-core@4.11.1'], check=True)
+                        *(f'{name}@{version}' for name, version in PACKAGES.items())], check=True)
     with postgres() as url:
         if mode == 'test':
             os.environ.update(TEST_POSTGRES_URL=url + 'wallnut_test', EXTRACTOR='rules')

@@ -68,7 +68,9 @@ function inspectSource(d,event) {
   if(!c) return;
   const parent=state.events.find(e=>e.root_id===c.resolved?.parent_event_id && e.event_id===e.winner_id);
   if(parent && c.action==='CREATE') panel.append(el('p',{},'Matching merchant, amount and currency within one day · '+parent.source_type+' · '+parent.status, el('br'),parent.evidence.raw_text));
-  if(review && c.confidence<0.8) panel.append(el('p',{},'Check all fields. Missing dates default to the demo date. Choose the correct category and direction.'));
+  if(review && c.extracted.event_date===null) panel.append(el('p',{},'Check the date. Enter the transaction date before confirming.'));
+  else if(review && c.confidence<0.8) panel.append(el('p',{},'Check all fields. Missing dates default to the demo date. Choose the correct category and direction.'));
+  if(review && !c.extracted.category) panel.append(el('p',{},'Category unknown. Choose a category if applicable.'));
   const original=c.original||c.extracted;
   panel.append(el('strong',{},c.action||'No transaction',parent?' · '+(c.action==='CREATE'?'Possible match with ':'Applies to ')+txSummary(parent):''),
     el('p',{},c.validation.errors.join(' ')),
@@ -136,7 +138,7 @@ function openEditor(event=null,doc=null) {
   controls.amount.value=initial.amount?Math.abs(initial.amount):'';
   controls.direction.value=Number(initial.amount)>0?'+':'-';
   controls.currency.value=initial.currency||state.currency;
-  controls.event_date.value=initial.event_date||state.meta.as_of;
+  controls.event_date.value=initial.event_date===null?'':initial.event_date||state.meta.as_of;
   controls.match.querySelector('[value=same]').disabled=!!event;
   controls.match.parentElement.hidden=!review || !c.resolved?.parent_event_id || c.action!=='CREATE';
   controls.event_type.onchange=()=>{

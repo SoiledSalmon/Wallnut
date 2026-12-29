@@ -173,8 +173,24 @@ def test_dashboard_history_and_profile(client):
     assert original['analysis'] == before['decision']['analysis']
 
 def test_review_edit_delete(client):
+    from decimal import Decimal
+    from buyorwait.insights import money
+
     def balance():
         return client.get('/api/users/1/forecast').json()['current_balance']
+
+    def reconcile(amount):
+        forecast = client.get('/api/users/1/forecast').json()
+        assert Decimal(forecast['current_balance']) == 33510 - amount
+        assert Decimal(forecast['month']['spending']) == 33400 + amount
+        facts = client.post('/api/insights', json={}).json()['lines']
+        assert money(Decimal(33400 + amount)) in str(facts)
+        rows = client.get('/api/queries/winners?request_id=2&decision_id=1').json()['rows']
+        assert any(r['event_id'] == event and r['counted'] for r in rows) == bool(amount)
+        decision = client.post('/api/requests/2/decide').json()['decision']
+        assert Decimal(decision['analysis']['current_balance']) == 33510 - amount
+        return decision
+
     ev = client.post('/api/users/1/evidence', json={'kind':'SMS', 'raw_text':
         'INR 6,000 debited at Bookshop on 15-11-2026.'}).json()
     result = client.post(f"/api/evidence/{ev['_id']}/process").json()
@@ -186,12 +202,13 @@ def test_review_edit_delete(client):
     assert balance() == '33510.00'
     event = client.post(path, json=fields).json()['event_id']
     assert client.post(path, json=fields).status_code == 422
-    assert balance() == '32910.00'
+    saved = reconcile(600)
     path = f'/api/users/1/events/{event}'
     assert client.post(path, json=fields | {'amount': 200}).is_success
-    assert balance() == '33310.00'
+    reconcile(200)
     assert client.post(path + '/remove', json={'confirm':True}).is_success
-    assert balance() == '33510.00'
+    reconcile(0)
+    assert client.get('/api/decisions/1').json()['decision']['analysis'] == saved['analysis']
     assert not client.post(path, json=fields).is_success
     assert not client.post(path + '/remove', json={'confirm':True}).is_success
 

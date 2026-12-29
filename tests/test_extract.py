@@ -143,3 +143,38 @@ def test_invalid_date_in_text_falls_back_to_received():
 def test_available_balance_is_not_the_amount():
     c = RX.extract(ev('SMS', 'Avl bal INR 41,000. INR 2,000 debited at Spice Route on 08-11-2026'))
     assert c['extracted']['amount'] == '-2000.00'
+
+
+@pytest.mark.parametrize('message', ['payment failed. Amount not debited', 'payment declined, not paid',
+                                     'was never debited', 'debited then reversed'])
+def test_unsuccessful(message):
+    assert RX.extract(ev('SMS', f'INR 500 {message} at FreshMart on 18-11-2026')) is None
+
+
+def test_slash_date_and_merchant():
+    x = RX.extract(ev('SMS', 'You spent rs. 1,00,000 at freshmart, on 19/10/2026.'))['extracted']
+    assert (x['event_date'], x['category'], x['amount']) == ('2026-10-19', 'Groceries', '-100000.00')
+
+
+@pytest.mark.parametrize('day', ['01/02/2026', '31/02/2026', '19/10/2026 and 20/10/2026'])
+def test_uncertain_date(day):
+    c = RX.extract(ev('SMS', f'INR 50 paid at Shop on {day}'))
+    assert not c['extracted']['event_date'] and c['confidence'] < .8
+
+
+def test_receipt_breakdown():
+    text = 'Sub total INR 800\nDiscount 100\nGST 35\nGrand Total INR 735\nChange INR 65'
+    assert RX.extract(ev('RECEIPT_IMAGE', '', {'text': text}))['extracted']['amount'] == '-735.00'
+    assert RX.extract(ev('RECEIPT_IMAGE', '', {'text': ''})) is None
+
+
+def test_unfamiliar_store_and_final_total():
+    text = "Total 900\nDiscount 200\nAmount payable 700\nPaid at o'Neil & Sons on 19/11/2026"
+    x = RX.extract(ev('RECEIPT_IMAGE', '', {'text':text}))['extracted']
+    assert (x['merchant'], x['amount'], x['category']) == ("o'Neil & Sons", '-700.00', None)
+
+
+def test_external_failure_cannot_become_a_debit():
+    client = FakeClient(GEMINI_REPLY)
+    assert GeminiExtractor('k', client=client).extract(ev('SMS', 'Payment declined. INR 500 not debited')) is None
+    assert not client.models.calls

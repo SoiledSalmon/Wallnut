@@ -1,7 +1,7 @@
--- Apply once after schema.sql and outlook.sql, in the visitor's search_path.
-ALTER TABLE requests ADD COLUMN description text NOT NULL DEFAULT '';
-ALTER TABLE decisions ADD COLUMN analysis jsonb;
-ALTER TABLE payment_options ADD COLUMN illustrative boolean NOT NULL DEFAULT false;
+-- Apply after schema.sql and outlook.sql, in the visitor's search_path.
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS description text NOT NULL DEFAULT '';
+ALTER TABLE decisions ADD COLUMN IF NOT EXISTS analysis jsonb;
+ALTER TABLE payment_options ADD COLUMN IF NOT EXISTS illustrative boolean NOT NULL DEFAULT false;
 
 CREATE OR REPLACE FUNCTION fn_forecast_90(p_user int,p_as_of date)
 RETURNS TABLE(forecast_date date,net_flow numeric,projected_balance numeric,
@@ -12,7 +12,7 @@ LANGUAGE sql STABLE AS $$
 $$;
 
 -- All months and the pre-purchase period must already be solvent.
-CREATE FUNCTION fn_cash(uid int,today date,price numeric,deadline date)
+CREATE OR REPLACE FUNCTION fn_cash(uid int,today date,price numeric,deadline date)
 RETURNS TABLE(capacity numeric,earliest_safe_date date,outside_deadline boolean)
 LANGUAGE sql STABLE AS $$
  WITH limits AS (
@@ -29,7 +29,7 @@ LANGUAGE sql STABLE AS $$
  SELECT available,first_day,coalesce(first_day>deadline,false) FROM result
 $$;
 
-CREATE FUNCTION fn_payments(price numeric,start_day date,months int,bps int,fee numeric)
+CREATE OR REPLACE FUNCTION fn_payments(price numeric,start_day date,months int,bps int,fee numeric)
 RETURNS TABLE(installment_number int,due_date date,installment_amount numeric,interest numeric)
 LANGUAGE plpgsql IMMUTABLE AS $$
 DECLARE
@@ -66,24 +66,32 @@ LANGUAGE sql STABLE AS $$
  WHERE option_id=p_option
 $$;
 
-CREATE FUNCTION fn_capacity(uid int,today date) RETURNS numeric LANGUAGE sql STABLE AS $$
+CREATE OR REPLACE FUNCTION fn_capacity(uid int,today date) RETURNS numeric LANGUAGE sql STABLE AS $$
   SELECT capacity FROM fn_cash(uid,today,0,NULL)
 $$;
 
 -- Keep real foreign keys for generated options. A supplied equivalent wins a tie.
-CREATE FUNCTION fn_suggest_options(eid int) RETURNS void LANGUAGE sql AS $$
+CREATE OR REPLACE FUNCTION fn_suggest_options(eid int) RETURNS void LANGUAGE sql AS $$
   INSERT INTO payment_options(event_id,plan_type,tenure_months,interest_rate_bps,processing_fee,illustrative)
   VALUES(eid,'EMI',3,1200,199,true),(eid,'BNPL',3,0,0,true)
 $$;
 SELECT fn_suggest_options(event_id) FROM requests;
-CREATE FUNCTION trg_options() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE OR REPLACE FUNCTION trg_options() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   PERFORM fn_suggest_options(NEW.event_id);
   RETURN NEW;
 END $$;
-CREATE TRIGGER suggest_options AFTER INSERT ON requests FOR EACH ROW EXECUTE FUNCTION trg_options();
+CREATE OR REPLACE TRIGGER suggest_options AFTER INSERT ON requests FOR EACH ROW EXECUTE FUNCTION trg_options();
 
-CREATE FUNCTION fn_plan(rid int,today date,trial_price numeric DEFAULT NULL,
+CREATE OR REPLACE FUNCTION fn_spending_caps(uid int,today date)
+RETURNS TABLE(category_id int,category_name varchar,cap numeric) LANGUAGE sql STABLE AS $$
+  SELECT c.category_id,c.category_name,trunc(-sum(m.value)/2,2)
+  FROM fn_movements(uid,today,today-1) m JOIN categories c USING(category_name)
+  WHERE c.is_discretionary AND m.value<0 AND m.d BETWEEN today-30 AND today-1
+  GROUP BY c.category_id
+$$;
+
+CREATE OR REPLACE FUNCTION fn_plan(rid int,today date,trial_price numeric DEFAULT NULL,
                          trial_day date DEFAULT NULL,trial_months int DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql STABLE AS $$
 DECLARE
@@ -192,15 +200,9 @@ BEGIN
   cash_option := result->'options'->0;
   gap := greatest((cash_option->>'floor_shortfall')::numeric,(cash_option->>'goal_shortfall')::numeric);
   IF result->>'status'='WAIT' AND gap>0 AND NOT (cash_option->>'late')::boolean THEN
-    WITH history AS (
-      SELECT c.category_id,c.category_name,
-        trunc(-sum(fn_to_base(e.amount,e.currency,profile.currency,e.event_date))/2,2) AS cap
-      FROM v_effective_events e JOIN categories c USING(category_id)
-      WHERE e.user_id=r.user_id AND c.is_discretionary AND e.amount<0
-        AND e.event_date BETWEEN today-30 AND today-1
-      GROUP BY c.category_id
-    ), budget AS (
-      SELECT *,least(3,ceil(gap/sum(cap) OVER ())) AS periods FROM history WHERE cap>0
+    WITH budget AS (
+      SELECT *,least(3,ceil(gap/sum(cap) OVER ())) AS periods
+      FROM fn_spending_caps(r.user_id,today) WHERE cap>0
     ), changes AS (
       SELECT category_id,category_name,30*periods AS period_days,
         least(cap,greatest(0,gap-coalesce(sum(cap) OVER (ORDER BY category_id

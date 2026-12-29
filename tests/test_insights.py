@@ -174,3 +174,25 @@ def test_incomplete_reply_never_hides_wait_or_shortfall(pg,mongo,monkeypatch):
             monkeypatch.setattr(insights,'compose',lambda key,facts:invalid)
             assert explain(c,decision_id=decision['decision_id'],external=True)==original|{'mode':'unavailable'}
         assert c.get('/api/decisions/1').json()['decision']==decision
+
+
+def test_extraction_requires_opt_in_and_allows_local_retry(pg, mongo, monkeypatch):
+    from buyorwait import api
+
+    calls = []
+
+    def outage(settings):
+        calls.append(settings.extractor)
+        raise TimeoutError()
+
+    monkeypatch.setattr(api, 'get_extractor', outage)
+    with TestClient(app(mongo, 'fake')) as c:
+        c.post('/api/session').raise_for_status()
+        for kind in ('SMS', 'EMAIL'):
+            doc = c.post('/api/users/1/evidence', json=dict(kind=kind, raw_text='INR 200 paid at FreshMart on 19/11/2026')).json()
+            path = f"/api/evidence/{doc['_id']}/process"
+            if kind == 'EMAIL':
+                assert c.post(path + '?external=true').status_code == 503
+            assert c.post(path).json()['evidence']['status'] == 'REVIEW'
+            assert calls == ([] if kind == 'SMS' else ['gemini'])
+        assert c.get('/api/users/1/forecast').json()['current_balance'] == '33510.00'

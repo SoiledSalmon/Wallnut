@@ -1,5 +1,6 @@
 // Run with Wallnut.cmd browser. Each viewport gets a separate temporary visitor.
-const { chromium } = require('../.wallnut/node_modules/playwright-core');
+const { chromium, firefox } = require('../.wallnut/node_modules/playwright-core');
+const channel = process.env.WALLNUT_BROWSER || 'chrome';
 const assert = require('node:assert/strict');
 const base = process.env.WALLNUT_TEST_URL || 'http://127.0.0.1:8000';
 const hosted = !!process.env.WALLNUT_TEST_URL;
@@ -14,7 +15,8 @@ async function closeDemo(page) {
 }
 async function exercise(browser, width) {
   const phone = width < 768;
-  const page = await browser.newPage({viewport:{width,height:phone ? 844 : 950},hasTouch:phone,isMobile:phone});
+  const device = {hasTouch:phone, isMobile:phone && channel!=='firefox'};
+  const page = await browser.newPage({viewport:{width,height:phone ? 844 : 950},...device});
   page.setDefaultTimeout(hosted?120000:15000);
   await page.addInitScript({path:require.resolve('../.wallnut/node_modules/axe-core/axe.min.js')});
   async function accessibility(view) {
@@ -206,7 +208,7 @@ async function exercise(browser, width) {
   await click('#verify-btn');
   await waitText('#verify-result','Chain intact');
   await fits();
-  const other=await browser.newPage({viewport:{width,height:850},hasTouch:phone,isMobile:phone});
+  const other=await browser.newPage({viewport:{width,height:850},...device});
   other.setDefaultTimeout(hosted?120000:15000);
   await other.goto(base);
   await other.waitForSelector('main:visible');
@@ -262,6 +264,14 @@ async function exercise(browser, width) {
   await waitText('#found','No matches');
   await click('#filters button');
   await accessibility('transactions');
+  if(!phone) {
+    await page.focus('#add-event');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#editor:visible');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#editor',{state:'hidden'});
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'add-event');
+  }
   await click('#add-event');
   await accessibility('editor');
   await page.fill(field('amount'),'300');
@@ -288,6 +298,15 @@ async function exercise(browser, width) {
   await waitText('#pipeline','Local OCR');
   await page.waitForFunction(()=>document.querySelector('#pipeline img')?.naturalWidth>0);
   assert.equal(await page.inputValue(field('amount')),'6000');
+  const blurred = await page.locator('#pipeline img').evaluate(img=>{
+    const canvas=document.createElement('canvas');
+    canvas.width=img.naturalWidth;
+    canvas.height=img.naturalHeight;
+    const ctx=canvas.getContext('2d');
+    ctx.filter='blur(24px)';
+    ctx.drawImage(img,0,0);
+    return canvas.toDataURL().split(',')[1];
+  });
   assert.ok(await page.evaluate(()=>document.querySelector('#editor').scrollWidth<=document.querySelector('#editor').clientWidth));
   await page.fill(field('amount'),'600');
   await page.fill(field('description'),'Test receipt');
@@ -306,6 +325,12 @@ async function exercise(browser, width) {
     await page.waitForSelector('#editor:visible');
   }
   await page.selectOption('#evidence-form select','receipt');
+  await page.setInputFiles('#evidence-form input[type=file]',{name:'blurred.png',mimeType:'image/png',buffer:Buffer.from(blurred,'base64')});
+  await click('#evidence-form button');
+  await waitText('#pipeline','REVIEW');
+  assert.ok(await page.isEditable(field('amount')));
+  await click('#close-editor');
+  await page.selectOption('#evidence-form select','receipt');
   const blank=await page.evaluate(()=>document.createElement('canvas').toDataURL().split(',')[1]);
   await page.setInputFiles('#evidence-form input[type=file]',{name:'blank.png',mimeType:'image/png',buffer:Buffer.from(blank,'base64')});
   await click('#evidence-form button');
@@ -317,6 +342,11 @@ async function exercise(browser, width) {
   await page.fill(search,'Manual fallback');
   await remove('33,510');
   await page.fill(search,'');
+  await page.selectOption('#evidence-form select','EMAIL');
+  await message('INR 800 credited from Novel Studio on 01/02/2026.');
+  assert.equal(await page.inputValue(field('event_date')),'');
+  await waitText('#pipeline','Check the date');
+  await click('#close-editor');
   await page.selectOption('#evidence-form select','EMAIL');
   await message('Payment received: INR 800 from Novel Studio on 15-11-2026.');
   assert.equal(await page.inputValue(field('event_type')),'INCOME');
@@ -394,7 +424,7 @@ async function exercise(browser, width) {
 }
 
 async function recovery(browser){
-  const page=await browser.newPage();
+  const page=await browser.newPage({reducedMotion:'reduce'});
   page.setDefaultTimeout(hosted?120000:15000);
   let release;
   const delayed=new Promise(resolve=>release=resolve);
@@ -418,6 +448,13 @@ async function recovery(browser){
   await page.locator('#sidebar .brand').focus();
   await page.keyboard.press('Tab');
   assert.equal(await page.evaluate(()=>document.activeElement.hash),'#dashboard');
+  const projection=page.getByRole('slider',{name:'Inspect daily projection'});
+  const before=await projection.getAttribute('aria-valuetext');
+  await projection.press('ArrowRight');
+  const after=await projection.getAttribute('aria-valuetext');
+  assert.notEqual(after,before);
+  assert.match(after,/balance .*savings/);
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).scrollBehavior),'auto');
   assert.match(await page.innerText('#capacity'),/20,010/);
   const response=await page.request.get(base+'/readyz');
   assert.equal(response.status(),200);
@@ -426,7 +463,8 @@ async function recovery(browser){
 }
 
 (async()=>{
-  const browser = await chromium.launch({channel:process.env.WALLNUT_BROWSER || 'chrome',headless:true});
+  const browser = channel==='firefox' ? await firefox.launch() : await chromium.launch({channel,headless:true});
+  console.log(channel, browser.version());
   try {
     await recovery(browser);
     for (const width of [1440,390,320,1024]) await exercise(browser,width);

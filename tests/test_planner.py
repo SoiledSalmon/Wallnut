@@ -240,6 +240,7 @@ def test_upgrade_preserves_legacy_history_and_new_120_month_plan(db):
     original = db.execute('SELECT * FROM forecast_snapshots ORDER BY snapshot_id').fetchall()
     run_sql_file(db, OUTLOOK)
     run_sql_file(db, PLANNER)
+    run_sql_file(db, PLANNER)
     assert db.execute('SELECT * FROM forecast_snapshots ORDER BY snapshot_id').fetchall() == original
     assert db.execute('SELECT sp_verify_audit_chain() AS n').fetchone()['n'] == 0
     p = plan(db, 3, months=120)
@@ -260,3 +261,21 @@ def test_late_floor_failure_despite_month_end_recovery(db):
     assert bnpl['floor_shortfall'] == 4990 and not bnpl['eligible']
     assert bnpl['goal_shortfall'] == 0
     assert p['status'] == 'WAIT'
+
+
+def test_recurring_cuts(db):
+    db.execute("UPDATE financial_events SET amount=-100, event_date='2026-11-10', recurrence_interval='DAILY' WHERE event_id=4")
+    p = plan(db, 3, price=62000)
+    assert next(c for c in p['suggestions'] if c['category_name']=='Dining')['recommended_reduction'] == 1700
+    gap = max(p['options'][0][key] for key in ('floor_shortfall', 'goal_shortfall'))
+    assert p['remaining_shortfall'] == gap - 3 * (1700 + 3000)
+
+
+def test_recurring_rates_and_exclusions(db):
+    db.execute("UPDATE financial_events SET currency='USD', amount=-1, event_date='2026-11-06', recurrence_interval='WEEKLY' WHERE event_id=4")
+    db.execute("INSERT INTO exchange_rates(from_currency,to_currency,rate,rate_date) VALUES ('USD','INR',85,'2026-11-12')")
+    sql = "SELECT cap FROM fn_spending_caps(1,'2026-11-20') WHERE category_name='Dining'"
+    # Nov 6 and 13 use different rates. Today's payment and duplicate reports do not count.
+    assert db.execute(sql).fetchone()['cap'] == Decimal('1284.55')
+    db.execute("UPDATE financial_events SET removed_at=now() WHERE event_id=4")
+    assert db.execute(sql).fetchone()['cap'] == 1200

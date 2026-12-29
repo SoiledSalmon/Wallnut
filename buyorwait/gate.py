@@ -13,7 +13,7 @@ import psycopg
 from bson import ObjectId
 
 from .evidence import SOURCE_TYPE, image_bytes, latest_candidate
-from .extract import safe_error
+from .extract import payment_issue, safe_error
 
 MIN_CONFIDENCE = 0.80
 WINDOW_DAYS = 365
@@ -39,20 +39,18 @@ def _root(conn, event_id: int) -> int:
         event_id = parent
 
 
-def resolve_target(conn, mongo, user_id: int, hint: dict | None) -> int | None:
+def resolve_target(conn, user_id, currency, hint):
     if not hint or not hint.get('event_date'):
-        return None
+        return []
     day = date.fromisoformat(hint['event_date'])
     sql = ('SELECT event_id, merchant FROM v_transaction_state WHERE user_id=%s AND winner_id=event_id AND forecast_rule<>%s '
-           'AND event_date BETWEEN %s AND %s')
-    params = [user_id, 'EXCLUDE', day - timedelta(days=1), day + timedelta(days=1)]
+           'AND currency=%s AND event_date BETWEEN %s AND %s')
+    params = [user_id, 'EXCLUDE', currency, day - timedelta(days=1), day + timedelta(days=1)]
     if hint.get('amount'):
         sql += ' AND amount=%s'
         params.append(Decimal(hint['amount']))
-    for row in conn.execute(sql + ' ORDER BY event_id', params):
-        if _same(row['merchant'], hint.get('merchant')):
-            return row['event_id']
-    return None
+    return [row['event_id'] for row in conn.execute(sql, params)
+            if _same(row['merchant'], hint.get('merchant'))]
 
 
 def _duplicate(conn, mongo, user_id, amount, currency, day, merchant, source_type):
@@ -134,16 +132,21 @@ def validate(conn, mongo, candidate: dict, user_id: int, as_of: date, source_typ
     if action not in ('CREATE', *ACTION_STATUS):
         return 'REJECTED', [f'unknown action {action!r}'], {}
     if candidate.get('target_event_id') is not None:
-        owner = conn.execute('SELECT user_id FROM v_transaction_state WHERE event_id=%s AND winner_id=event_id AND forecast_rule<>%s', (candidate['target_event_id'], 'EXCLUDE')).fetchone()
+        owner = conn.execute('SELECT user_id, currency FROM v_transaction_state WHERE event_id=%s AND winner_id=event_id AND forecast_rule<>%s', (candidate['target_event_id'], 'EXCLUDE')).fetchone()
         if not owner:
             return 'REJECTED', ['target event not found'], {}
         if owner['user_id'] != user_id:
             return 'REJECTED', ['target event belongs to another user'], {}
+        if owner['currency'] != currency:
+            return 'REJECTED', ['target currency differs'], {}
         parent = candidate['target_event_id']
     elif action != 'CREATE':
-        parent = resolve_target(conn, mongo, user_id, candidate.get('target_hint'))
-        if parent is None:
+        matches = resolve_target(conn, user_id, currency, candidate.get('target_hint'))
+        if len(matches) > 1:
+            return 'REJECTED', ['multiple matching transactions. Edit the intended record directly.'], {}
+        if not matches:
             return 'REJECTED', ['target event not found'], {}
+        parent = matches[0]
     if action != 'CREATE':
         status = ACTION_STATUS[action]
     else:
@@ -233,7 +236,7 @@ def process_evidence(conn, mongo, extractor, evidence_id: ObjectId, as_of: date,
     doc['_id'] = mongo.candidate_events.insert_one(doc).inserted_id
     mongo.raw_evidence.update_one({'_id': evidence_id}, {'$set': {'status': 'EXTRACTED'}})
     if candidate is None:
-        _reject(mongo, doc['_id'], evidence_id, ['Unsafe instructions or verification code ignored.' if unsafe else 'no financial event found'])
+        _reject(mongo, doc['_id'], evidence_id, ['Unsafe instructions or verification code ignored.' if unsafe else payment_issue(text) or 'no financial event found'])
         return _result(mongo, evidence_id)
     try:
         result, errors, resolved = validate(conn, mongo, doc, evidence['user_id'], as_of, source_type)
@@ -285,6 +288,8 @@ def confirm_held(conn, mongo, candidate_id, fields=None, match=None, as_of=None)
                                         as_of or date.fromisoformat(c['as_of']), c['source_type'])
     if result != 'PASSED':
         raise ValueError(' '.join(errors))
+    if c.get('action') != 'CREATE' and resolved['parent_event_id'] != c['resolved']['parent_event_id']:
+        raise ValueError('The matching transaction changed. Review the original record.')
     if c.get('action') == 'CREATE' and resolved['parent_event_id']:
         if match == 'separate':
             resolved.update(status=proposal['extracted']['status'], parent_event_id=None)

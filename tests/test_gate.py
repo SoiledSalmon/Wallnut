@@ -194,3 +194,45 @@ def test_validation_crash_rejects_instead_of_sticking(db):
     assert r['candidate']['validation']['result'] == 'REJECTED'
     assert r['candidate']['validation']['errors'][0].startswith('validation failed')
     assert mongo.raw_evidence.find_one({'_id': eid})['status'] == 'REJECTED'
+
+
+def test_currency_target(db):
+    run(db, 'EMAIL', 'Your AirNet bill of INR 3500 due on 28-11-2026.')
+    for change in ('USD 3500 cancelled', 'revised from USD 3500 to USD 3000',
+                   'revised from USD 3500 to INR 3000'):
+        assert run(db, 'SMS', f'Your AirNet bill due on 28-11-2026 {change}')['event_id'] is None
+    assert count(db[0]) == 1
+
+
+def test_ambiguous_target(db):
+    for day in (17, 19):
+        run(db, 'FORM', form(event_date=f'2026-11-{day}'))
+    for change in ('INR 100 cancelled', 'revised from INR 100 to INR 120'):
+        r = run(db, 'SMS', f'Paid at Shop on 18-11-2026 {change}')
+        assert r['event_id'] is None and 'multiple' in str(r['candidate']['validation']['errors'])
+    assert count(db[0]) == 2
+
+
+def test_bill_refund_once(db):
+    from buyorwait.gate import discard
+
+    message = 'INR 500 credited as refund for your bill on 19-11-2026.'
+    discard(*db, run(db, 'SMS', message)['candidate']['_id'])
+    assert count(db[0]) == 0
+    cid = run(db, 'EMAIL', message)['candidate']['_id']
+    confirm_held(*db, cid)
+    with pytest.raises(ValueError):
+        confirm_held(*db, cid)
+    assert db[0].execute("SELECT current_balance FROM fn_outlook(1,'2026-11-20','2026-11-20')").fetchone()['current_balance'] == 500
+
+
+def test_combined_reversal_and_failed_payment(db):
+    for suffix in ('payment failed. Amount not debited', 'debited then reversed'):
+        result = run(db, 'SMS', f'INR 500 at FreshMart on 18-11-2026 {suffix}')
+        assert result['event_id'] is None
+    assert 'revers' in str(result['candidate']['validation']['errors'])
+    assert count(db[0]) == 0
+    run(db, 'SMS', 'INR 500 debited at FreshMart on 18-11-2026')
+    run(db, 'SMS', 'INR 500 credited from FreshMart as reversal on 19-11-2026')
+    assert count(db[0]) == 2
+    assert db[0].execute('SELECT sum(amount) AS net FROM v_effective_events').fetchone()['net'] == 0

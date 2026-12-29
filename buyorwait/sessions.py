@@ -66,7 +66,7 @@ def resume(conn, client, token):
         return None
     select_schema(conn, name)
     installed = conn.execute("""SELECT to_regprocedure('fn_month(integer,date)') AS dashboard,
-                                       to_regprocedure('fn_capacity(integer,date)') AS planner,
+                                       to_regprocedure('fn_spending_caps(integer,date)') AS planner,
                                        to_regclass('v_transaction_state') AS ledger,
                                        to_regprocedure('fn_ledger_snapshot(integer,date)') AS showcase""").fetchone()
     if not installed['dashboard']:

@@ -4,9 +4,10 @@ cd /d "%~dp0"
 if not exist ".venv\Scripts\python.exe" (
   python -m venv .venv || goto failed
 )
-if not exist ".venv\wallnut-transactions-installed" (
+fc /b requirements.txt ".venv\wallnut-requirements.txt" >nul 2>&1
+if errorlevel 1 (
   .venv\Scripts\python.exe -m pip install -r requirements.txt || goto failed
-  echo ready > .venv\wallnut-transactions-installed
+  copy /y requirements.txt ".venv\wallnut-requirements.txt" >nul || goto failed
 )
 .venv\Scripts\python.exe dev.py %*
 if errorlevel 1 goto failed
