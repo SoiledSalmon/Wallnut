@@ -35,7 +35,18 @@ From PowerShell in the repository, run one command at a time. Browser checks req
 | `.\Wallnut.cmd test` | Run pytest in a dedicated local scratch database and temporary MongoDB |
 | `.\Wallnut.cmd browser` | Run the mobile and desktop journeys in installed Chrome. Screenshots go in `.wallnut` |
 
-The launcher binds to loopback ports 8000 (app), 55927 (PostgreSQL) and 27927 (MongoDB). If a port is occupied, stop the previous launcher first. The app defaults to local extraction rules. Database files, logs and local passwords live in the ignored `.wallnut` directory. Keep it private and keep its keys together with its data. Python packages and the cached MongoDB runtime live in `.venv`. For dependency changes run `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`.
+The launcher binds to loopback ports 8000 (app), 55927 (PostgreSQL) and 27927 (MongoDB). If a port is occupied, stop the previous launcher first. The app defaults to local extraction rules. Database files, logs and local passwords live in the ignored `.wallnut` directory. Keep it private and keep its keys together with its data. Python packages and the cached MongoDB runtime live in `.venv`. When `requirements.txt` changes, the launcher runs pip again and records the file contents after installation succeeds. It also checks the installed versions of PostgreSQL, Playwright and axe-core.
+
+To repeat the browser checks in Firefox, run the default browser check first to install the local tools. Then run these commands in PowerShell.
+
+```powershell
+node .wallnut/node_modules/playwright-core/cli.js install firefox
+$previousBrowser = $env:WALLNUT_BROWSER
+$env:WALLNUT_BROWSER = 'firefox'
+try { .\Wallnut.cmd browser } finally { $env:WALLNUT_BROWSER = $previousBrowser }
+```
+
+The narrow browser windows simulate touch input. Physical phone checks remain separate.
 
 Use a separate browser profile or private window for a second visitor. Tabs in one profile share the demo. The simulation uses 20 November 2026, with a one-hour session by default. Start Over asks for confirmation. Expired sessions are inaccessible and cleaned up every minute while the app runs.
 

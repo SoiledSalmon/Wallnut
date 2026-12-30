@@ -2,7 +2,7 @@
 
 [Frozen scope](docs/product.md) · [Audit baseline](docs/baseline.md) · [How to verify](README.md#local-commands) · [Contribution guide](CONTRIBUTING.md)
 
-**5 open · 13 completed.** P0 protects financial correctness, P1 covers reliability and integration, and P2 covers usability and maintainability. Items 01–05 were reproduced at `3aee6a3`. Item 06 was subsequently reproduced in a regression test. The others are verification or maintenance work. Checkboxes track completion. Keep each ID stable and include the evidence when closing it.
+**4 open · 14 completed.** P0 protects financial correctness, P1 covers reliability and integration, and P2 covers usability and maintainability. Items 01–05 were reproduced at `3aee6a3`. Item 06 was subsequently reproduced in a regression test. The others are verification or maintenance work. Checkboxes track completion. Keep each ID stable and include the evidence when closing it.
 
 ## P0 · Financial correctness
 
@@ -27,11 +27,11 @@
 
 - [ ] **14 · Verify physical devices and browser engines.** Repeat the finance journey on a physical phone and another browser engine. Include touch chart inspection, file selection, editing, history and reset. Record device and browser versions.
 - [ ] **15 · Complete manual accessibility review.** Check keyboard-only navigation, focus return, screen-reader labels, zoom, contrast, reduced motion and text alternatives for financial charts.
-- [ ] **16 · Verify repeatable local dependencies.** Compare a fresh install and an existing installation after pulling dependency changes. Both should run the same checks without relying on developer-specific files or stale installation markers.
+- [x] **16 · Verify repeatable local dependencies.** Compare a fresh install and an existing installation after pulling dependency changes. Both should run the same checks without relying on developer-specific files or stale installation markers.
 - [x] **17 · Improve merchant and category recognition.** Check unfamiliar merchants, case, punctuation and Indian amount formats. Uncertain classifications must remain easy to identify and correct.
 - [x] **18 · Publish the current handoff.** The [README](README.md), [demo](docs/demo.md), [baseline](docs/baseline.md) and this backlog capture the scope freeze, clone instructions, constraints, test results and known defects.
 
-## Local verification · 29 December 2026
+## Local verification · 29–30 December 2026
 
 `Wallnut.cmd test` passed **143 tests** on the existing Windows installation and a fresh Python 3.14.11 environment. Both used dedicated test databases. Browser and recovery checks used isolated loopback ports because an existing instance occupied port 8000.
 
@@ -46,6 +46,6 @@
 | 11 | The second launch refused occupied port 8000. A separate Windows run of [launcher](dev.py) database contexts initialized both stores, reused PostgreSQL, refused an occupied app port and failed safely with an exclusively locked PostgreSQL log. After unlocking, an injected KeyboardInterrupt and restart preserved sentinel records in both stores. |
 | 13 | [API reconciliation](tests/test_api.py) compares spending, forecast balance, insights, counted records and a new decision after confirmation, edit and removal. The saved analysis stays unchanged. Goal changes and retries have separate tests. |
 | 14, 15 | [Browser journey](tests/browser.cjs) passed on Chrome 159.0.8154.113 and Firefox 162.0.1 at 320, 390, 1024 and 1440 CSS pixels, including simulated touch, receipt selection, history and reset. Automated axe, keyboard focus return, chart text and reduced-motion checks supplement the pending physical phone, manual zoom, contrast and screen-reader review. |
-| 16 | [Launcher](Wallnut.cmd) compares installed requirements with the current file. [Version checks](tests/test_setup.py) exercise missing and stale Node packages. Both Python suites passed with a cached MongoDB distribution extracted into the fresh environment. A separate uncached MongoDB download stalled. Repeat that path before closing. |
+| 16 | [Launcher](Wallnut.cmd) compares installed requirements with the current file. [Version checks](tests/test_setup.py) exercise missing and stale Node packages. On 30 December a stale Python requirements snapshot triggered one pip run. The next launch skipped installation. The first uncached download stalled, then a retry with a 45-second network inactivity timeout downloaded and extracted MongoDB 8.0.4 into the fresh environment. All 143 tests passed there in 105.81 seconds. See the [local commands](README.md#local-commands) for the browser checks. |
 
 Deployment and new features are outside this list.
