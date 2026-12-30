@@ -38,6 +38,25 @@ async function exercise(browser, width) {
   console.log(width,'dashboard ready (ms)',Date.now()-started);
   await page.evaluate(()=>document.fonts.ready);
   await accessibility('dashboard');
+  const contrast=await page.evaluate(()=>{
+    const {Color,getContrast,flattenColors}=axe.commons.color;
+    function color(value) {
+      const c=new Color();
+      c.parseString(value);
+      return c;
+    }
+    const style=selector=>getComputedStyle(document.querySelector(selector));
+    const field=style('#quick input');
+    const shade=style('#mini stop');
+    const fill=color(shade.stopColor);
+    fill.alpha=Number(shade.stopOpacity);
+    const shaded=flattenColors(fill,color(style('.projection').backgroundColor));
+    return [
+      getContrast(color(field.backgroundColor),color(field.borderColor)),
+      getContrast(shaded,color(style('#mini .projected_savings').stroke))
+    ];
+  });
+  assert.ok(contrast.every(ratio=>ratio>=3),'Field and savings contrast: '+contrast);
   await page.screenshot({path:'.wallnut/dashboard-'+width+'.png',fullPage:true});
   const tree=await page.locator('body').ariaSnapshot();
   assert.match(tree,/button "Check affordability"/);

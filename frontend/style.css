@@ -61,7 +61,7 @@ td.text { max-width: 28rem; }
 @font-face {font-family:Fraunces;src:url(fonts/fraunces.woff2) format('woff2');font-weight:100 900;font-display:swap}
 :root {
   --bg:#f8f7f1; --surface:#fffefa; --text:#292e26; --brown:#432f21; --muted:#65685f;
-  --border:#e3e1d6; --accent:#20553e; --accent-ink:#fff; --sage:#e3ede2; --amber:#af6827;
+  --border:#e3e1d6; --field-border:#87857a; --savings:#a85e12; --accent:#20553e; --accent-ink:#fff; --sage:#e3ede2; --amber:#af6827;
   --ok:#185237; --ok-bg:#e3f0e2; --warn:#83500d; --warn-bg:#fff0cd;
   --bad:#983322; --bad-bg:#fbe7df; --info:#345672; --info-bg:#e5eef6;
   --radius:10px; --mono:Consolas, monospace; --display:Fraunces, Georgia, serif;
@@ -81,7 +81,7 @@ small {display:block;font-weight:500}
 a {color:var(--accent);font-weight:700;text-decoration:none}
 a:hover {text-decoration:underline}
 input,select,button {min-height:42px;padding:9px 13px;border-radius:10px;font-size:14px}
-input,select {color:var(--text);background:var(--surface);border:1px solid #d8d7cc;max-width:100%;font-weight:600}
+input,select {color:var(--text);background:var(--surface);border:1px solid var(--field-border);max-width:100%;font-weight:600}
 label {font-weight:650;font-size:13px}
 button {display:inline-flex;align-items:center;justify-content:center;gap:9px;font-weight:700}
 button:hover {filter:brightness(.94)}
@@ -151,7 +151,7 @@ footer {padding:24px 0}
 .history-row span:first-child {margin-right:auto}
 .legend {display:flex;flex-wrap:wrap;gap:8px 18px;font-size:12px;color:#52594e}
 .legend span:before {content:'';display:inline-block;width:17px;border-top:3px solid #22734e;vertical-align:middle;margin-right:6px}
-.legend span:nth-child(2):before {border-color:#c9802b}
+.legend span:nth-child(2):before {border-color:var(--savings)}
 .legend span:last-child:before {border-top:2px dashed #9a685d}
 .plot {position:relative;height:166px;margin:26px 17px 40px 49px}
 #full-chart .plot {height:clamp(235px,33vh,410px)}
@@ -160,8 +160,8 @@ footer {padding:24px 0}
 .plot .guide {stroke:#e9e8df}
 .plot .limit {stroke:#a47060;stroke-width:1.6;stroke-dasharray:5 4}
 .projected_balance,.before_balance {stroke:#22734e;color:#22734e}
-.projected_savings,.before_savings {stroke:#c9802b;color:#c9802b}
-.before_balance,.before_savings {stroke-dasharray:4 5;opacity:.7}
+.projected_savings,.before_savings {stroke:var(--savings);color:var(--savings)}
+.before_balance,.before_savings {stroke-dasharray:4 5}
 .tick,.axis {position:absolute;font-size:11px;color:var(--muted);white-space:nowrap}
 .tick {right:calc(100% + 10px);transform:translateY(-50%)}
 .axis {top:calc(100% + 9px);transform:translateX(-50%)}
@@ -310,7 +310,7 @@ progress::-moz-progress-bar {background:currentColor}
 #pipeline img {display:block;max-width:100%;max-height:340px;margin:12px auto}
 #pipeline pre,#pipeline p {white-space:pre-wrap}
 #evidence-form {display:grid;gap:14px;margin-bottom:24px}
-#evidence-form textarea {font:inherit;padding:12px;border:1px solid var(--border);border-radius:10px;resize:vertical}
+#evidence-form textarea {font:inherit;padding:12px;border:1px solid var(--field-border);border-radius:10px;resize:vertical}
 #transactions :is(label,input,select,textarea) {min-width:0;max-width:100%}
 #transactions .grid-form {grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
 .record {display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:18px;border-top:1px solid var(--border);padding:16px 0;font-size:14px;line-height:1.6}
