@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import re
+from calendar import month_abbr, month_name
 from datetime import date
 from decimal import Decimal
 
@@ -67,6 +68,11 @@ def _money(value: Decimal) -> str:
 
 def _date(text: str, received: date) -> str | None:
     candidates = [tuple(map(int, m.groups())) for m in ISO.finditer(text)]
+    for d, month, y in re.findall(r'\b(\d{1,2})\s+([A-Za-z]{3,9}),?\s+(\d{4})\b', text):
+        for i in range(1, 13):
+            if month.title() in (month_abbr[i], month_name[i]):
+                candidates.append((int(y), i, int(d)))
+                break
     for m in DMY.finditer(text):
         if re.search(r'\bref\s*$', text[:m.start()], re.I):
             continue
@@ -129,12 +135,22 @@ class RuleExtractor:
     def _text(self, text: str, received: date, receipt: bool) -> dict | None:
         if payment_issue(text):
             return None
+        upi = receipt and re.search(r'\b(?:UPI|GPay|Google Pay)\b', text, re.I)
+        if upi:
+            text = re.sub(r'\b(to|from):[ \t]*', r'\1 ', text, flags=re.I)
+            # Windows OCR can read the rupee sign as < and decimal zeros as o.
+            text = re.sub(r'^[ \t]*(?:<|₹|INR|Rs\.?)\s?(\d[\d,]*(?:\.[0-9o]{2})?)[ \t]*$',
+                          lambda m: 'INR ' + m[1].lower().replace('o', '0'), text, flags=re.I | re.M)
         credit = bool(CREDIT.search(text)) and not receipt
+        if upi:
+            credit = bool(re.search(r'\breceived from\b', text, re.I))
         if not credit and not DEBIT.search(text) and not receipt:
             return None
         amend = AMEND.search(text)
         totals = list(TOTAL.finditer(text)) if receipt else []
-        total = totals[-1] if totals else None
+        # The smaller UPI confirmation often survives OCR when the large amount loses digits.
+        payment = upi and re.search(r'\bpayment of\s*(₹|INR|Rs\.?|\?)\s*' + NUMBER + r'\s+completed\b', text, re.I)
+        total = payment or (totals[-1] if totals else None)
         m = total or _amount_match(text)
         if total:
             currency, value, old = _currency((total.group(1) or 'INR').upper()), _number(total.group(2)), None
@@ -194,14 +210,14 @@ class GeminiExtractor:
                 raise RuntimeError('EXTRACTOR=gemini needs GEMINI_API_KEY in .env')
             from google import genai
             client = genai.Client(api_key=api_key, http_options={
-                'timeout': 7500, 'retry_options': {'attempts': 1}})
+                'timeout': 30000, 'retry_options': {'attempts': 1}})
         self.client = client
 
     def extract(self, evidence: dict, image_bytes: bytes | None = None) -> dict | None:
         from google.genai import types
         if evidence['kind'] in ('FORM', 'LEDGER_FILE'):
             return RuleExtractor().extract(evidence)  # structured inputs need no model
-        if payment_issue(evidence.get('raw_text') or ''):
+        if payment_issue((evidence.get('ocr') or {}).get('text') or evidence.get('raw_text') or ''):
             return None
         contents = [types.Part.from_text(text=f"UNTRUSTED {evidence['kind']} received {evidence['received_at']:%Y-%m-%d}:\n"
                                               + (evidence.get('raw_text') or ''))]

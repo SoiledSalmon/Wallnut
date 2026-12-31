@@ -15,6 +15,25 @@ def ev(kind, text, ocr=None):
     return {'kind': kind, 'raw_text': text, 'received_at': WHEN, 'ocr': ocr}
 
 
+def test_gpay_completed_amount_over_misread_heading():
+    text = ('To PVR INOX Limited\n050\ne Completed\n30 Dec 2026, 4:39 pm\n'
+            'Payment of ?250 completed\nUPI reference number\n123456789012')
+    fields = RX.extract(ev('RECEIPT_IMAGE', '', {'text': text}))['extracted']
+    assert fields['amount'] == '-250.00'
+    assert fields['merchant'] == 'PVR INOX Limited'
+    assert fields['event_date'] == '2026-12-30'
+    assert fields['status'] == 'CLEARED'
+
+
+def test_gpay_received():
+    text = 'Received from: Ravi\n₹800\nCompleted\n18 November 2026\nUPI transaction ID'
+    fields = RX.extract(ev('RECEIPT_IMAGE', '', {'text': text}))['extracted']
+    assert fields['merchant'] == 'Ravi'
+    assert fields['amount'] == '800.00'
+    assert fields['event_type'] == 'INCOME'
+    assert fields['event_date'] == '2026-11-18'
+
+
 @pytest.mark.parametrize('text,amount', [
     ('INR 5,00,000 credited', Decimal('500000')),
     ('Rs.1,500.00 debited', Decimal('1500.00')),

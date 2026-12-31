@@ -15,7 +15,7 @@ def decode_receipt(data, mime):
         with Image.open(BytesIO(data), formats=['PNG', 'JPEG']) as image:
             if image.get_format_mimetype() != mime:
                 raise ValueError('Image type does not match its contents.')
-            if image.width * image.height > 12_000_000 or image.n_frames != 1:
+            if image.width * image.height > 12_000_000 or getattr(image, 'n_frames', 1) != 1:
                 raise ValueError('Use one still image up to 12 megapixels.')
             clean = ImageOps.exif_transpose(image).convert('RGB')
             clean.thumbnail((2400, 2400))
