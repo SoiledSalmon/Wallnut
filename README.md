@@ -20,7 +20,7 @@ Set-Location Wallnut
 
 Already cloned? Open the repository folder and double-click **[Wallnut.cmd](Wallnut.cmd)**. It provisions Python packages, PostgreSQL 16 and MongoDB 8, prepares fictional data and opens [http://127.0.0.1:8000](http://127.0.0.1:8000). No separate database installation, manual seed, Docker, API key or `.env` is required for this path.
 
-**Check the first screen.** Asha should have ₹33,510 in current balance and ₹20,010 safe to spend on 20 November 2026. Choose **Check affordability** for the laptop. Expect **Split Plan**. If someone has already changed the demo, **Start Over** clears this browser profile’s demo, including other tabs.
+**Check the first screen.** Asha should have ₹33,510 in current balance and ₹20,010 safe to spend on 20 November 2026. Choose **Check affordability** for the laptop. Expect **Split Plan**. If someone has already changed the demo, **Assumptions → Start over** clears this browser profile’s demo, including other tabs.
 
 Keep the terminal open. To stop, press **Ctrl+C**, wait for shutdown and answer **Y** if Windows asks to terminate the batch job. Stop the current launcher before running another mode.
 
@@ -63,13 +63,13 @@ Use a separate browser profile or private window for a second visitor. Tabs in o
 
 ### Try a transaction
 
-Open **Transactions** and choose **Add transaction** or **Import evidence**. Use only fictional data. Paste an SMS or email, or upload a single PNG or JPEG up to 5 MB and 12 megapixels. Try `buyorwait/seed_assets/receipt_stylehub.png`. Windows OCR reads images locally when available. On other systems or if OCR fails, enter the details alongside the image. Prepared samples have labeled text. Sending a new import to Gemini requires a configured extractor and an explicit choice for that import.
+Choose **Records → Add transaction** for manual entry or **Scan** for receipts and messages. Use only fictional data. Paste an SMS or email, or upload a single PNG or JPEG up to 5 MB and 12 megapixels. Try `buyorwait/seed_assets/receipt_stylehub.png`. Windows OCR reads images locally when available. On other systems or if OCR fails, enter the details alongside the image. Prepared samples have labeled text. Sending a new import to Gemini requires a configured extractor and an explicit choice for that import.
 
-Review the amount, direction and date. Choose whether a match is the same purchase or a separate one. Confirming ₹600 instead of ₹6,000 on the sample reduces Asha’s initial balance to ₹32,910. **Source** shows the original evidence. Use **Edit** or **Remove** to update the forecast. A recurring change applies from the start of the series, with a preview of the next 90 days. Removal excludes the entire linked group. Original evidence and saved decision snapshots remain until reset or expiry.
+Review the amount, direction and date. Choose whether a match is the same purchase or a separate one. Confirming ₹600 instead of ₹6,000 on the sample reduces Asha’s initial balance to ₹32,910. Open **Details → Source** in Records to see the original evidence. Use **Edit** or **Remove** to update the forecast. A recurring change applies from the start of the series, with a preview of the next 90 days. Removal excludes the entire linked group. Original evidence and saved decision snapshots remain until reset or expiry.
 
 ### Financial insights
 
-**Spending insights** compares two weeks of recorded outflows, summarizes the current month and identifies a discretionary expense to review. The planner explains the selected commitment or the shortfall after hypothetical cuts. A scenario compares against the original request on the current ledger. Saved decisions retain their original analysis.
+**Spending insights** compares two weeks of recorded outflows, summarizes the current month and identifies a discretionary expense to review. The planner explains the selected commitment or the shortfall after hypothetical cuts. New sessions and Start Over include saved checks for Laptop, Gaming PC and Headphones. Use **Forecast** to preview changes against the original request on the current ledger. Choose **View comparison** to see the result without saving. Saved decisions retain their original analysis.
 
 The local explanation needs no key. To enable **Ask Gemini to explain**, set `EXTRACTOR=gemini` and `GEMINI_API_KEY` in a private `.env` and restart. Only an explicit click sends the approved explanation choices and fictional figures to Gemini. It can order the points and select their wording. The server rejects incomplete or unexpected selections and never displays arbitrary generated claims. External evidence extraction has its own consent control.
 
@@ -77,11 +77,11 @@ The local explanation needs no key. To enable **Ask Gemini to explain**, set `EX
 
 ### Explore Under the Hood
 
-Open **Under the Hood → Evidence** to compare the prepared AirNet email with the ₹3,500 amendment that replaces the ₹3,000 bill. **Process sample SMS** creates a local proposal. Review it to see the effect on the balance. From the dashboard, check the laptop, then follow **Under the Hood** on the result to inspect that version’s ledger, tightest day, schedules, daily margins and linked audit entry.
+Open **Under the Hood → Evidence** to compare the prepared AirNet email with the ₹3,500 amendment that replaces the ₹3,000 bill. **Process PaperWorks SMS** creates a local proposal. Review it to see the effect on the balance. From the dashboard, check the laptop, then follow **Under the Hood** on the result to inspect that version’s ledger, tightest day, schedules, daily margins and linked audit entry.
 
 **Data model** reads relationships and constraints from the current demo’s PostgreSQL catalog. **Queries** runs predefined read-only statements and shows live EXPLAIN ANALYZE measurements using the normal planner. The older `/api/users/1/explain` endpoint remains an explicit index illustration with sequential scans discouraged.
 
-**Audit → Edit for demo** temporarily changes the sealed amount for a single decision. Verify the chain, then use **Restore amount** to recover it and verify again. This exercise covers selected decision fields only. New decisions retain their ledger inputs. Older decisions without this snapshot still show their saved forecasts. Evidence links open the original document alongside the current ledger, which may have changed since the decision.
+**Audit → Test integrity** temporarily changes the sealed amount for a single decision. Verify the chain, then use **Restore amount** to recover it and verify again. This exercise covers selected decision fields only. New decisions retain their ledger inputs. Older decisions without this snapshot still show their saved forecasts. Evidence links open the original document alongside the current ledger, which may have changed since the decision.
 
 ### Hosted release
 
@@ -126,6 +126,6 @@ The product, affordability, transactions and Under the Hood documents define loc
 
 Wallnut grew from *Buy or Wait?*, a DBMS Lab project at RV College of Engineering (CD252IA) by Ananth G Karanth, Anurag G Kharvi and Manoj Gupta D B.
 
-The locally bundled [Fraunces](frontend/fonts/fraunces-LICENSE.txt) and [Manrope](frontend/fonts/manrope-LICENSE.txt) typefaces are distributed under the SIL Open Font License.
+The locally bundled [Wix Madefor Display](frontend/fonts/wix-madefor-display-LICENSE.txt), [Radio Canada Big](frontend/fonts/radio-canada-big-LICENSE.txt) and [Spline Sans Mono](frontend/fonts/spline-sans-mono-LICENSE.txt) typefaces are distributed under the SIL Open Font License.
 
 Wallnut software is distributed under the [MIT License](LICENSE).

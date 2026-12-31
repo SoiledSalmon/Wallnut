@@ -174,11 +174,11 @@ def create_app(settings: Settings | None = None, conn_factory=None, mongo=None) 
             expires = sessions.resume(conn, client, token)
             expected = request.headers.get('X-Demo-Expires')
             if not expires or (expected and expected != expires.isoformat()):
-                raise HTTPException(410, 'This demo has ended. Start a fresh demo.')
+                raise HTTPException(410, 'Your session expired. Reopen Wallnut.')
             if settings.public and request.method=='POST' and request.url.path not in ('/api/session/reset','/api/session/end'):
                 if not conn.execute("""UPDATE wallnut.sessions SET writes=writes+1
                                        WHERE name=current_schema() AND writes<100""").rowcount:
-                    raise sessions.CapacityError('Demo action limit reached. Start Over to continue.')
+                    raise sessions.CapacityError('Session action limit reached. Start Over to continue.')
             request.state.mongo = client[sessions.namespace(token)]
             yield conn
 
@@ -225,7 +225,7 @@ def create_app(settings: Settings | None = None, conn_factory=None, mongo=None) 
     @app.exception_handler(psycopg.OperationalError)
     @app.exception_handler(PyMongoError)
     async def unavailable(_: Request, error):
-        return JSONResponse({'detail': 'Demo storage unavailable. Please retry.'}, status_code=503)
+        return JSONResponse({'detail': 'Storage unavailable. Please retry.'}, status_code=503)
 
     @app.exception_handler(ValueError)
     async def value_error(_: Request, error: ValueError):
@@ -250,8 +250,8 @@ def create_app(settings: Settings | None = None, conn_factory=None, mongo=None) 
             kind = 'start' if path in ('/api/session','/api/session/reset') else 'other'
             calls[kind] += 1
             if calls[kind] > (24 if kind=='start' else 1200):
-                logging.warning('Demo traffic limit reached')
-                return JSONResponse({'detail':'Demo traffic limit reached. Retry in one minute.'},
+                logging.warning('Request limit reached')
+                return JSONResponse({'detail':'Request limit reached. Retry in one minute.'},
                                     status_code=429, headers={'Retry-After':'60'})
             if request.method=='POST':
                 length = request.headers.get('content-length','')
@@ -259,7 +259,7 @@ def create_app(settings: Settings | None = None, conn_factory=None, mongo=None) 
                 if not length.isdigit() or int(length)>limit:
                     return JSONResponse({'detail':'Request exceeds the supported size.'},status_code=413)
         if request.method == 'POST' and request.headers.get('sec-fetch-site') in ('cross-site', 'same-site'):
-            return JSONResponse({'detail': 'Use the demo directly.'}, status_code=403)
+            return JSONResponse({'detail': 'Open Wallnut directly.'}, status_code=403)
         started = time.monotonic()
         response = await call_next(request)
         if settings.public and (response.status_code>=429 or time.monotonic()-started>5):
@@ -339,7 +339,7 @@ def create_app(settings: Settings | None = None, conn_factory=None, mongo=None) 
             reserved = await run_in_threadpool(conn.execute, """UPDATE wallnut.sessions SET upload_bytes=upload_bytes+%s
                 WHERE name=current_schema() AND upload_bytes+%s<=8388608""",(len(png),len(png)))
             if not reserved.rowcount:
-                raise sessions.CapacityError('Demo image storage full. Enter details manually or Start Over.')
+                raise sessions.CapacityError('Image storage full. Enter details manually or Start Over.')
         eid = await run_in_threadpool(add_evidence, evidence, uid, 'RECEIPT_IMAGE', 'Uploaded receipt',
                                       datetime.combine(settings.as_of(),datetime.min.time()),
                                       ocr={'text':text,'origin':status}, image=png)
@@ -359,7 +359,7 @@ def create_app(settings: Settings | None = None, conn_factory=None, mongo=None) 
             if reason == 'offline':
                 raise HTTPException(503, 'External extraction unavailable. Use local processing.')
             if reason:
-                raise HTTPException(429, 'AI request limit reached. Use Extract locally in the inbox.')
+                raise HTTPException(429, 'Extraction limit reached. Choose Extract locally on the Scan page.')
         try:
             extractor = get_extractor(settings) if external else RuleExtractor()
             return clean(process_evidence(conn, evidence, extractor, _oid(eid), settings.as_of(), review=True))
@@ -393,7 +393,7 @@ def create_app(settings: Settings | None = None, conn_factory=None, mongo=None) 
     @app.post(api + '/users/{uid}/events/occurrences')
     def occurrences(uid: int, body: EventIn, conn=Depends(db)):
         if abs((body.event_date-settings.as_of()).days)>365:
-            raise ValueError('Date must be within 365 days of the simulation.')
+            raise ValueError('Date must be within 365 days of today.')
         return [row['day'] for row in conn.execute('SELECT fn_occurrences(%s,%s,%s) AS day',
                                                   (body.event_date,body.recurrence_interval,settings.as_of()))]
 

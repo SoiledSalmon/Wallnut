@@ -1,3 +1,5 @@
+const friendly = value => value ? value.charAt(0)+value.slice(1).toLowerCase().replaceAll('_',' ') : '';
+const evidenceStatus = {REJECTED:'Could not verify',REVIEW:'Needs review',PROMOTED:'Recorded',RECEIVED:'Ready to extract',DISCARDED:'Discarded',EXTRACTED:'Read',EXTRACTING:'Reading'};
 const txButton = (label, onclick, style='secondary') => el('button',{type:'button',class:style,onclick},label);
 const txSummary = e => '#' + e.event_id + ' · ' + (e.merchant || e.event_type) + ' · ' + inr(e.amount,e.currency) + ' · ' + fmtDate(e.event_date);
 
@@ -7,7 +9,7 @@ async function loadEvents() {
   showDashboard(outlook);
   const status = $('#filters [name=status]');
   const selected = status.value;
-  status.replaceChildren(new Option('All statuses',''), ...[...new Set(events.map(e=>e.status))].sort().map(s=>new Option(s,s)));
+  status.replaceChildren(new Option('All statuses',''), ...[...new Set(events.map(e=>e.status))].sort().map(s=>new Option(friendly(s),s)));
   status.value = selected;
   if (!status.value) status.selectedIndex=0;
   renderEvents();
@@ -29,23 +31,37 @@ function renderEvents() {
   $('#found').textContent = rows.length ? rows.length+' of '+state.events.length+' records' : 'No matches. Try clearing the filters.';
   $('#records').replaceChildren(...rows.map(e=>{
     const why = e.is_effective ? 'Counted' : e.winner_id!==e.event_id ?
-      'Excluded · #'+e.winner_id+' takes precedence by status, source and recency' :
-      'Excluded · '+(e.forecast_rule==='EXCLUDE'?e.status.toLowerCase():e.status==='PENDING'?'pending credit':'unrealised gain');
+      'Excluded · replaced by a higher-priority record' :
+      'Excluded · '+(e.forecast_rule==='EXCLUDE'?friendly(e.status):e.status==='PENDING'?'pending credit':'unrealised gain');
     const actions = el('div',{class:'row'},txButton('Source',()=>inspectSource(state.docs.find(d=>d._id===e.source_doc_id),e)));
     if(e.editable) actions.append(txButton('Edit',()=>openEditor(e)),txButton('Remove',ev=>guarded(ev.currentTarget,()=>removeEvent(e)),'danger'));
-    return el('article',{class:'record'},
-      el('div',{},el('strong',{},e.merchant||e.event_type), ' ',badge(e.status),e.edited_at?' · Edited':'',
-        el('div',{},[fmtDate(e.event_date),e.recurrence_interval,e.event_type,e.category_name,e.source_type,'#'+e.event_id].filter(Boolean).join(' · ')),
-        el('small',{class:'muted'},why)),
-      el('strong',{},inr(e.amount,e.currency)),actions);
+    const source=state.docs?.find(d=>d._id===e.source_doc_id);
+    const title=e.merchant || source?.candidate?.extracted?.description || friendly(e.event_type);
+    return el('article',{class:'ledger-row'},
+      el('div',{},el('strong',{},title),
+        el('small',{},[fmtDate(e.event_date),friendly(e.recurrence_interval),e.category_name,e.edited_at?'Edited':''].filter(Boolean).join(' · '))),
+      badge(friendly(e.status)+(e.is_effective?' · Counted':' · Excluded'),e.is_effective?(e.status==='PENDING'?'warn':'ok'):''),
+      el('strong',{class:e.is_effective?(+e.amount>0?'credit':'debit'):'muted'},inr(e.amount,e.currency)),
+      fold('Details',note([why,friendly(e.event_type),friendly(e.source_type),'#'+e.event_id].join(' · ')),actions));
   }));
+}
+
+function sourceTitle(d) {
+  const kind = {RECEIPT_IMAGE:'Receipt',LEDGER_FILE:'Statement',EMAIL:'Email',FORM:'Manual entry'}[d.kind] || d.kind;
+  const fields = d.candidate?.extracted;
+  return [d.status==='REJECTED'?'Unverified message':fields?.merchant,kind,fmtDate(fields?.event_date || d.received_at?.slice(0,10))].filter(Boolean).join(' · ');
 }
 
 async function loadEvidence() {
   state.docs = (await api(currentUser('evidence'))).reverse();
-  $('#sources').replaceChildren(...state.docs.filter(d=>d.kind!=='FORM'||d.status==='REVIEW').map(d=>
-    el('article',{class:'record'},el('div',{},badge(d.status),' ',d.kind,
-      el('div',{},(d.ocr?.text||d.raw_text||'').slice(0,95))),
+  if (state.events) renderEvents();
+  const docs=state.docs.filter(d=>d.kind!=='FORM'||d.status==='REVIEW');
+  const shortcuts=[docs.find(d=>d.status==='REVIEW'),docs.find(d=>d.file_ref),docs.find(d=>d.candidate?.action==='AMEND')];
+  $('#recent-scans').replaceChildren(...[...new Set(shortcuts.filter(Boolean))].map(d=>txButton(sourceTitle(d),()=>inspectSource(d))));
+  $('#sources').replaceChildren(...docs.map(d=>
+    el('article',{class:'record'},el('div',{},el('strong',{},sourceTitle(d)),
+      el('small',{},d.status==='REJECTED'?'No transaction added':(d.ocr?.text||d.raw_text||'').slice(0,95)),
+      badge(evidenceStatus[d.status]||friendly(d.status),STATUS_TONE[d.status])),
       txButton(d.status==='REVIEW'?'Review':'Inspect',()=>inspectSource(d)),
       d.status==='RECEIVED'?txButton('Extract locally',ev=>guarded(ev.currentTarget,()=>extractSource(d._id,false))):'')));
 }
@@ -62,17 +78,30 @@ function inspectSource(d,event) {
   const c=d.candidate, review=c?.validation?.result==='HELD';
   openEditor(null,d);
   const panel=$('#pipeline');
-  panel.append(badge(d.status),' ',d.kind);
-  if(d.file_ref) panel.append(el('img',{src:'/api/evidence/'+d._id+'/image',alt:'Original receipt'}));
-  panel.append(el('p',{},d.raw_text),el('p',{},d.ocr?.origin || (d.ocr?'Prepared sample text':''),' ',d.ocr?.text));
+  panel.append(el('strong',{},sourceTitle(d)),badge(evidenceStatus[d.status]||friendly(d.status),STATUS_TONE[d.status]));
+  if(d.status==='REJECTED'){
+    panel.append(note('This message could not be verified. No transaction was added.'),txButton('Inspect in Under the Hood',()=>{
+      $('#editor').close();
+      state.tool='evidence-lab';
+      location.hash='technical';
+      displayEvidence(d._id);
+    }));
+    return;
+  }
+  if(d.file_ref) {
+    panel.append(el('p',{},d.ocr?.origin||'Saved receipt text'),el('p',{class:'receipt-text',tabIndex:0},d.ocr?.text),
+      fold('Original receipt',el('img',{src:'/api/evidence/'+d._id+'/image',alt:'Original receipt'})));
+  } else if(d.kind==='FORM'||d.kind==='LEDGER_FILE') panel.append(fold('Original record',codeBlock(d.raw_text)));
+  else panel.append(el('p',{},d.raw_text));
   if(!c) return;
   const parent=state.events.find(e=>e.root_id===c.resolved?.parent_event_id && e.event_id===e.winner_id);
-  if(parent && c.action==='CREATE') panel.append(el('p',{},'Matching merchant, amount and currency within one day · '+parent.source_type+' · '+parent.status, el('br'),parent.evidence.raw_text));
+  if(parent && c.action==='CREATE') panel.append(note('Possible match · '+parent.merchant+' · '+inr(parent.amount,parent.currency)+' · '+fmtDate(parent.event_date)),fold('Why these match',note('Same merchant, amount and currency within one day.'),el('p',{},parent.evidence.raw_text)));
   if(review && c.extracted.event_date===null) panel.append(el('p',{},'Check the date. Enter the transaction date before confirming.'));
-  else if(review && c.confidence<0.8) panel.append(el('p',{},'Check all fields. Missing dates default to the demo date. Choose the correct category and direction.'));
+  else if(review && c.confidence<0.8) panel.append(el('p',{},'Check all fields. Missing dates default to today’s date. Choose the correct category and direction.'));
   if(review && !c.extracted.category) panel.append(el('p',{},'Category unknown. Choose a category if applicable.'));
   const original=c.original||c.extracted;
-  panel.append(el('strong',{},c.action||'No transaction',parent?' · '+(c.action==='CREATE'?'Possible match with ':'Applies to ')+txSummary(parent):''),
+  if(parent && c.action!=='CREATE') panel.append(note(friendly(c.action)+' · '+txSummary(parent)));
+  panel.append(
     el('p',{},c.validation.errors.join(' ')),
     el('details',{},el('summary',{},'Original interpretation · confidence '+c.confidence),
       el('pre',{},JSON.stringify(original,null,2))));
@@ -80,11 +109,16 @@ function inspectSource(d,event) {
     panel.append(el('p',{},'Amount corrected from '+inr(original.amount,original.currency)+' to '+inr(c.extracted.amount,c.extracted.currency)));
   if(c.promoted_event_id) {
     const current=event||state.events.find(e=>e.event_id===c.promoted_event_id);
-    panel.append(el('p',{},current?'Current record '+txSummary(current)+' · '+current.status:'Removed from transactions'));
+    panel.append(el('p',{},current?'Current record '+txSummary(current)+' · '+friendly(current.status):'Removed from transactions'));
   }
   if(review) $('#editor-actions').append(txButton('Discard',ev=>guarded(ev.currentTarget,async()=>{
     if(!confirm('Discard this proposal? No transaction will be added.')) return;
-    await api('/candidates/'+c._id+'/discard',null);
+    try {
+      await api('/candidates/'+c._id+'/discard',null);
+    } catch (error) {
+      $('#editor-error').textContent=error.message;
+      return;
+    }
     $('#editor').close();
     await loadEvidence();
   }),'danger'));
@@ -113,8 +147,9 @@ async function refreshLedger() {
   await loadEvidence();
   await loadEvents();
   const now=state.outlook;
-  $('#impact').textContent='Balance '+cash(old.current_balance)+' → '+cash(now.current_balance)+' · Safe to spend '+cash(old.capacity)+' → '+cash(now.capacity);
-  $('#impact').scrollIntoView({block:'center'});
+  const impact = location.hash==='#inbox' ? $('#scan-impact') : $('#impact');
+  impact.textContent='Balance '+cash(old.current_balance)+' → '+cash(now.current_balance)+' · Safe to spend '+cash(old.capacity)+' → '+cash(now.capacity);
+  impact.scrollIntoView({block:'center'});
 }
 
 async function removeEvent(e) {
@@ -131,6 +166,9 @@ function openEditor(event=null,doc=null) {
   $('#pipeline').replaceChildren();
   $('#editor-actions').replaceChildren();
   form.hidden=!!doc&&!review;
+  $('#editor').classList.toggle('reviewing',review);
+  $('#extra-fields').open=!review || !c.extracted.event_type || !c.extracted.category;
+  form.oninvalid=()=>{$('#extra-fields').open=true;};
   form.reset();
   const initial=event||c?.extracted||{};
   const values=eventFields(initial);
@@ -147,7 +185,13 @@ function openEditor(event=null,doc=null) {
     if(controls.direction.disabled) controls.direction.value=type==='INCOME'?'+':'-';
   };
   controls.event_type.onchange();
-  form.querySelector('button').textContent=review?'Confirm transaction':'Save transaction';
+  const label=()=>{
+    form.querySelector('button').textContent=review && controls.amount.value ?
+      'Confirm '+inr(controls.amount.value,controls.currency.value)+' '+friendly(controls.event_type.value).toLowerCase() :
+      review?'Confirm transaction':'Save transaction';
+  };
+  form.oninput=label;
+  label();
   let submitted, operation;
   form.onsubmit=async ev=>{
     ev.preventDefault();
@@ -188,7 +232,6 @@ function openEditor(event=null,doc=null) {
 function setupTransactions() {
   $('#add-event').onclick=()=>openEditor();
   $('#close-editor').onclick=()=>$('#editor').close();
-  $('#import-event').onclick=()=>$('#inbox').scrollIntoView();
   $('#filters details').open=innerWidth>=1024;
   $('#filters').onsubmit=e=>e.preventDefault();
   $('#filters').oninput=renderEvents;

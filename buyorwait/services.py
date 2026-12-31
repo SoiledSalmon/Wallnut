@@ -59,6 +59,11 @@ def history(conn, uid):
     return _rows(conn, """
         SELECT d.decision_id, d.request_id, d.created_at, d.affordability_status, r.description,
                r.requested_amount, d.analysis#>>'{winner,plan_type}' AS plan_type,
+               d.analysis->>'proposed_date' AS purchase_date,
+               d.analysis#>>'{winner,lowest_balance}' AS low,
+               d.analysis#>>'{winner,upfront}' AS upfront,
+               d.analysis#>>'{winner,tenure_months}' AS months,
+               d.analysis#>>'{options,0,floor_shortfall}' AS gap,
                row_number() OVER (PARTITION BY d.request_id ORDER BY d.decision_id) AS version
         FROM decisions d JOIN requests r USING(request_id)
         WHERE r.user_id=%s ORDER BY d.decision_id DESC""", (uid,))
@@ -284,7 +289,7 @@ def restore_decision(conn, decision_id):
                            WHERE d.decision_id=a.decision_id AND a.demo_original IS NOT NULL
                            AND d.decision_id=%s""", (decision_id,))
         if not row.rowcount:
-            raise ValueError('No demonstration edit to restore')
+            raise ValueError('No integrity test change to restore')
         conn.execute('UPDATE audit_records SET demo_original=NULL,tamper_flag=false WHERE decision_id=%s',
                      (decision_id,))
         return verify_chain(conn)

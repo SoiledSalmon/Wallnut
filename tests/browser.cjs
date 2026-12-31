@@ -29,7 +29,7 @@ async function exercise(browser, width) {
   }
   const errors = [];
   page.on('pageerror',e=>{errors.push(e.message); console.error(e.message);});
-  page.on('response',r=>{if(r.status()>=400)console.log(r.url(),r.status())});
+  page.on('response',r=>{if(r.status()>=400)errors.push(r.url()+' '+r.status())});
   const started=Date.now();
   await page.goto(base);
   await page.waitForSelector('main:visible');
@@ -38,6 +38,10 @@ async function exercise(browser, width) {
   console.log(width,'dashboard ready (ms)',Date.now()-started);
   await page.evaluate(()=>document.fonts.ready);
   await accessibility('dashboard');
+  assert.doesNotMatch(await page.locator('main').textContent(),/\b(demo|fictional|sample|simulated|preloaded|seeded)\b/i);
+  assert.equal(await page.locator('#recent button').count(),3);
+  assert.equal(await page.inputValue('#quick [name=amount]'),'45,000');
+  await page.click('#dashboard .projection summary');
   const contrast=await page.evaluate(()=>{
     const {Color,getContrast,flattenColors}=axe.commons.color;
     function color(value) {
@@ -57,25 +61,26 @@ async function exercise(browser, width) {
     ];
   });
   assert.ok(contrast.every(ratio=>ratio>=3),'Field and savings contrast: '+contrast);
-  await page.screenshot({path:'.wallnut/dashboard-'+width+'.png',fullPage:true});
+
   const tree=await page.locator('body').ariaSnapshot();
   assert.match(tree,/button "Check affordability"/);
   assert.match(tree,/slider "Inspect daily projection"/);
-  assert.match(tree,/heading "Can I afford it/);
+  assert.match(tree,phone ? /heading "Check a purchase/ : /heading "Can I buy this/);
+  await page.click('#dashboard .projection summary');
+  await page.screenshot({path:'.wallnut/dashboard-'+width+'.png',fullPage:true});
   assert.match(await page.innerText('#capacity'),/20,010/);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   const click = async selector => phone ? page.tap(selector) : page.click(selector);
   async function nav(id) {
-    if (phone) await click('#menu');
-    await click('#sidebar a[href="#'+id+'"]');
+    if (phone && ['planner','history','technical','profile-page'].includes(id)) await click('#menu');
+    await click('nav a[href="#'+id+'"]');
     await page.waitForSelector('#'+id+':visible');
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),id+' overflow');
   }
   const waitText = (selector, text) => page.locator(selector).filter({hasText:text}).first().waitFor();
-  await waitText('#month-insights','Gemini is offline');
-  assert.equal(await page.locator('#month-insights button').isVisible(),false);
-  await waitText('#month-insights','2026-11-07');
   await waitText('#month-insights','One place to start');
+  assert.equal(await page.locator('#month-insights button').isVisible(),false);
+  await waitText('#month-insights','07 Nov 2026');
   const initialBrief=await page.innerText('#month-insights');
   await page.locator('#month-insights').screenshot({path:'.wallnut/insights-'+width+'.png'});
   const fits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'technical overflow');
@@ -87,7 +92,7 @@ async function exercise(browser, width) {
   await page.screenshot({path:'.wallnut/architecture-'+width+'.png'});
   await click('#step button');
   await waitText('#pair','AMENDED');
-  await waitText('#pair','Prepared example');
+  await waitText('#pair','Saved source');
   await waitText('#pair','3,500');
   await waitText('#pair','Counted');
   await accessibility('evidence');
@@ -105,16 +110,26 @@ async function exercise(browser, width) {
   if (phone) await click('#quick [type=submit]');
   else await page.locator('#quick [name=amount]').press('Enter');
   await waitText('#d-status','Split Plan');
+  await click('#more-figures summary');
   await waitText('#plan-insights','Commitment');
   await waitText('#plan-insights','BNPL');
   await accessibility('planner');
   await waitText('#comparison .selected','BNPL');
   await waitText('#result-title','Laptop');
   await page.locator('#decision').screenshot({path:'.wallnut/decision-'+width+'.png'});
-  await click('#compare-link');
+  await click('#more-figures summary');
+  const schedule=await page.locator('#plan-table').boundingBox();
+  assert.ok(schedule.y+schedule.height<=(phone?844:950),'Schedule bottom '+(schedule.y+schedule.height));
+  await click('#try-scenario');
+  assert.equal(await page.inputValue('#scenario-request'),'2');
   await waitText('#forecast-note','Laptop');
   await accessibility('forecast');
-  await page.selectOption('#overlay','');
+  await page.selectOption('#metric','savings');
+  assert.equal(await page.locator('#full-chart .projected_balance').count(),0);
+  await click('#checkpoints button:first-child');
+  await waitText('#full-chart .inspection','20 Nov 2026');
+  await page.selectOption('#metric','balance');
+  await page.selectOption('#scenario-request','');
   await waitText('#forecast-note','Without a new purchase');
   const range = page.locator('#full-chart input');
   if (phone) {
@@ -125,7 +140,7 @@ async function exercise(browser, width) {
     await range.press('End');
     await waitText('#full-chart .inspection','17 Feb 2027');
   }
-  await page.selectOption('#overlay','2');
+  await page.selectOption('#scenario-request','2');
   await waitText('#forecast-note','Laptop');
   await nav('dashboard');
   await page.selectOption('#period','projected');
@@ -133,31 +148,37 @@ async function exercise(browser, width) {
   await click('#samples button:nth-child(2)');
   await click('#quick [type=submit]');
   await waitText('#d-status','Safe Now');
+  await click('#more-figures summary');
   await waitText('#plan-insights','Full payment');
   await nav('dashboard');
   await click('#samples button:nth-child(3)');
   await click('#quick [type=submit]');
   await waitText('#d-status','Wait');
+  await click('#more-figures summary');
   await waitText('#plan-insights','shortfall');
   await nav('dashboard');
   await page.fill('#quick [name=item]', 'Camera');
   await page.fill('#quick [name=amount]','32000');
   await click('#quick [type=submit]');
   await waitText('#result-title','Camera');
-  await nav('planner');
+  await nav('forecast');
   await page.selectOption('#scenario-request','2');
+  await waitText('#forecast-note','Laptop');
   await page.fill('#scenario [name=price]','30000');
   await click('#wait-month');
+  await waitText('#forecast-note','Laptop · ₹30,000 ·');
+  await click('#view-preview');
   await waitText('#d-status','Fits on selected date');
+  await click('#more-figures summary');
   await waitText('#plan-insights','Original vs scenario');
-  await waitText('#plan-insights','30,000.00');
-  await waitText('#plan-insights','45,000.00');
+  await waitText('#plan-insights','30,000');
+  await waitText('#plan-insights','45,000');
   await click('#trace-link');
   await waitText('#trace','Read-only scenario');
   assert.equal(await page.locator('#trace button:has-text("Audit")').count(),0);
   await click('#trace button:text("Return to planner")');
-  await waitText('#result-title','Hypothetical');
-  assert.equal(await page.inputValue('#scenario [name=price]'),'30000');
+  await waitText('#result-title','Unsaved preview');
+  assert.equal(await page.inputValue('#scenario [name=price]'),'30,000');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await nav('profile-page');
   await accessibility('profile');
@@ -170,11 +191,12 @@ async function exercise(browser, width) {
   await click('#samples button:first-child');
   await click('#quick [type=submit]');
   await waitText('#d-status','Wait');
+  await click('#more-figures summary');
   await waitText('#plan-insights','shortfall');
   await nav('history');
   await waitText('#versions','Version 2');
   await accessibility('history');
-  assert.equal(await page.locator('#versions button').count(),5);
+  assert.equal(await page.locator('#versions button').count(),8);
   await click('#versions button:last-child');
   await waitText('#d-status','Split Plan');
   await click('#trace-link');
@@ -206,6 +228,10 @@ async function exercise(browser, width) {
   await accessibility('query');
   await click('#explain-out summary');
   await waitText('#explain-out','event_id');
+  await page.selectOption('#query-name','index');
+  await click('#explain-btn');
+  await waitText('#explain-out','sequential scans discouraged');
+  await waitText('#explain-out','financial_events');
   await fits();
   await click('#tab-model');
   await waitText('#request-path','Decision #1');
@@ -238,21 +264,21 @@ async function exercise(browser, width) {
   await other.waitForSelector('#seal-1');
   page.once('dialog',d=>d.accept());
   await click('#seal-1 button.danger');
-  await waitText('#verify-result','Demonstration edit');
+  await waitText('#verify-result','Integrity test');
   await click('#verify-btn');
   await waitText('#verify-result','Failed verification · decision #1');
   await accessibility('audit');
   await waitText('#seal-1','Verification failed');
   await other.click('#verify-btn');
   await other.locator('#verify-result').filter({hasText:'Chain intact'}).waitFor();
-  assert.equal(await other.locator('#audit-list article').count(),1);
+  assert.equal(await other.locator('#audit-list article').count(),4);
   assert.equal(await other.textContent('#balance'),'₹33,510');
   await closeDemo(other);
   await click('#seal-1 button:text("Restore amount")');
   await waitText('#verify-result','Chain intact');
   await click('#seal-1 button:text("Open decision")');
   await click('#trace button:text("Return to planner")');
-  await waitText('#result-title','Saved decision #1');
+  await waitText('#result-title','Saved decision · Version 1');
   await nav('profile-page');
   await page.fill('#goals [name=target_monthly_savings]','5000');
   await click('#goals button');
@@ -267,6 +293,7 @@ async function exercise(browser, width) {
   }
   async function remove(balance) {
     page.once('dialog',d=>d.accept());
+    if(!await page.locator('#records button.danger').first().isVisible()) await click('#records summary');
     await click('#records button.danger');
     await page.waitForFunction(value=>document.querySelector('#balance').textContent.includes(value),balance);
     await waitText('#found','No matches');
@@ -298,6 +325,7 @@ async function exercise(browser, width) {
   await save('33,210');
   await page.fill(search,'stationery');
   await waitText('#records','Stationery');
+  await click('#records summary');
   await click('#records button:text("Edit")');
   await page.fill(field('amount'),'200');
   await page.selectOption(field('recurrence_interval'),'WEEKLY');
@@ -305,17 +333,22 @@ async function exercise(browser, width) {
   await save('33,310');
   await page.fill(search,'');
   await page.selectOption('#filters [name=scope]','Recurring');
-  await waitText('#records','WEEKLY');
+  await waitText('#records','Weekly');
   assert.ok((await titles()).length>1);
   await page.fill(search,'Stationery');
   await remove('33,510');
   await click('#filters button');
   await click('#import-event');
+  await page.waitForSelector('#inbox:visible');
+  await accessibility('scan');
   await page.selectOption('#evidence-form select','receipt');
   await page.setInputFiles('#evidence-form input[type=file]','buyorwait/seed_assets/receipt_stylehub.png');
   await click('#evidence-form button');
   await waitText('#pipeline','Local OCR');
+  await accessibility('review');
+  await page.locator('#pipeline summary').filter({hasText:'Original receipt'}).click();
   await page.waitForFunction(()=>document.querySelector('#pipeline img')?.naturalWidth>0);
+  await page.locator('#pipeline summary').filter({hasText:'Original receipt'}).click();
   assert.equal(await page.inputValue(field('amount')),'6000');
   const blurred = await page.locator('#pipeline img').evaluate(img=>{
     const canvas=document.createElement('canvas');
@@ -331,7 +364,9 @@ async function exercise(browser, width) {
   await page.fill(field('description'),'Test receipt');
   await save('32,910');
   assert.equal(await page.textContent('#capacity'),'₹19,410');
+  await nav('transactions');
   await page.fill(search,'Test receipt');
+  await click('#records summary');
   await click('#records button:text("Source")');
   await waitText('#pipeline','Test receipt');
   await waitText('#pipeline','Amount corrected from');
@@ -343,10 +378,11 @@ async function exercise(browser, width) {
     await click('#evidence-form button');
     await page.waitForSelector('#editor:visible');
   }
+  await nav('inbox');
   await page.selectOption('#evidence-form select','receipt');
   await page.setInputFiles('#evidence-form input[type=file]',{name:'blurred.png',mimeType:'image/png',buffer:Buffer.from(blurred,'base64')});
   await click('#evidence-form button');
-  await waitText('#pipeline','REVIEW');
+  await waitText('#pipeline','Needs review');
   assert.ok(await page.isEditable(field('amount')));
   await click('#close-editor');
   await page.selectOption('#evidence-form select','receipt');
@@ -358,9 +394,11 @@ async function exercise(browser, width) {
   await page.fill(field('amount'),'100');
   await page.fill(field('description'),'Manual fallback');
   await save('33,410');
+  await nav('transactions');
   await page.fill(search,'Manual fallback');
   await remove('33,510');
   await page.fill(search,'');
+  await nav('inbox');
   await page.selectOption('#evidence-form select','EMAIL');
   await message('INR 800 credited from Novel Studio on 01/02/2026.');
   assert.equal(await page.inputValue(field('event_date')),'');
@@ -371,46 +409,52 @@ async function exercise(browser, width) {
   assert.equal(await page.inputValue(field('event_type')),'INCOME');
   assert.equal(await page.inputValue(field('direction')),'+');
   await save('34,310');
+  await nav('transactions');
   await page.fill(search,'Novel Studio');
+  await click('#records summary');
   await click('#records button:text("Source")');
-  await waitText('#pipeline','EMAIL');
+  await waitText('#pipeline','Email');
   await click('#close-editor');
   await remove('33,510');
   await page.fill(search,'');
+  await nav('inbox');
   await message('Paid 450 to Ravi');
   page.once('dialog',d=>d.accept());
   await click('#editor-actions button');
-  await waitText('#sources','DISCARDED');
+  await waitText('#sources','Discarded');
   await message('OTP 34567 paid INR 200 to Bob');
-  await waitText('#pipeline','REJECTED');
+  await waitText('#pipeline','Could not verify');
   await click('#close-editor');
   for (const match of ['same','separate']) {
     await message('INR 2,400 spent at Cafe Mocha on 10-11-2026.');
     await waitText('#pipeline','Possible match');
     await page.selectOption(field('match'),match);
     await save(match==='same'?'33,510':'31,110');
-    if(match==='same') await page.waitForFunction(()=>document.querySelector('#records').textContent.includes('DUPLICATE'));
+    if(match==='same') await page.waitForFunction(()=>document.querySelector('#records').textContent.includes('Duplicate'));
   }
   await nav('dashboard');
+  await click('.wallet summary');
   await waitText('#balance','31,110');
-  await waitText('#month-insights','Gemini is offline');
+  await waitText('#month-insights','One place to start');
   assert.notEqual(await page.innerText('#month-insights'),initialBrief);
   assert.equal(await page.textContent('#capacity'),'₹17,610');
   await nav('history');
-  assert.equal(await page.locator('#versions button').count(),5);
+  assert.equal(await page.locator('#versions button').count(),8);
   await click('#versions button:last-child');
-  await waitText('#d-facts','33,510.00');
-  await waitText('#d-facts','20,010.00');
+  await click('#more-figures summary');
+  await waitText('#d-facts','33,510');
+  await waitText('#d-facts','20,010');
   await nav('dashboard');
   await click('#samples button:first-child');
   await click('#quick [type=submit]');
-  await waitText('#d-facts','31,110.00');
-  await waitText('#d-facts','17,610.00');
+  await click('#more-figures summary');
+  await waitText('#d-facts','31,110');
+  await waitText('#d-facts','17,610');
   await nav('technical');
   await click('#tab-evidence-lab');
   await click('#run-sample');
   await waitText('#pair','PaperWorks');
-  await waitText('#pair','Session evidence');
+  await waitText('#pair','Saved source');
   if(hosted) assert.ok(page.url().startsWith('https://'));
   await click('#pair button:text("Review proposal")');
   await save('30,985');
@@ -418,9 +462,10 @@ async function exercise(browser, width) {
   await waitText('#pair','Counted');
   await nav('dashboard');
   await click('#quick [type=submit]');
-  await waitText('#d-facts','30,985.00');
+  await click('#more-figures summary');
+  await waitText('#d-facts','30,985');
   await click('#trace-link');
-  await waitText('#trace','Decision #7');
+  await waitText('#trace','Decision #10');
   await accessibility('breakdown');
   await click('#trace summary:text("Counted")');
   await waitText('#trace','PaperWorks');
@@ -428,17 +473,53 @@ async function exercise(browser, width) {
   await waitText('#pair','INR 125 spent at PaperWorks');
   await waitText('#pair','Confirmed fields');
   await click('#tab-breakdown');
-  await click('#trace button:text("Audit #7")');
+  await click('#trace button:text("Audit #10")');
   await click('#verify-btn');
   await waitText('#verify-result','Chain intact');
-  await waitText('#seal-7','Decision #7');
-  await nav('dashboard');
+  await waitText('#seal-10','Decision #10');
+  await nav('profile-page');
   page.once('dialog',d=>d.accept());
   await Promise.all([page.waitForEvent('load'),click('#reset')]);
   await waitText('#capacity','20,010');
-  assert.equal(await page.locator('#recent button').count(),0);
+  await waitText('#recent','Headphones');
+  assert.equal(await page.locator('#recent button').count(),3);
+  await nav('planner');
+  await page.fill('#request-form [name=description]','Desk lamp');
+  await page.fill('#request-form [name=requested_amount]','3500');
+  await page.fill('#request-form [name=target_deadline]','2026-12-31');
+  await click('#request-form button');
+  const lamp='#purchases article:has-text("Desk lamp")';
+  await waitText(lamp,'31 Dec 2026');
+  assert.match(await page.locator('#option-request option:checked').innerText(),/Desk lamp/);
+  await page.selectOption('#option-form [name=plan_type]','BNPL');
+  await page.fill('#option-form [name=annual_rate]','5.75');
+  await click('#option-form button');
+  await waitText('#toast','Payment plan saved');
+  await page.waitForSelector('#option-form button:enabled');
+  await click(lamp+' summary');
+  await waitText(lamp,'5.75%');
+  await click(lamp+' button:text("Decide")');
+  await waitText('#result-title','Desk lamp');
+  await waitText('#comparison','5.75%');
+  await click('#compare-link');
+  assert.equal(await page.inputValue('#scenario-request'),'4');
+  await nav('planner');
+  await click(lamp+' button:text("Re-decide")');
+  await click('#past summary');
+  await waitText('#versions-table','Version 2 (current)');
+  await click('#versions-table button:text("Version 1")');
+  await waitText('#result-title','Saved decision · Version 1');
+  await nav('planner');
+  await click(lamp+' button:text("View")');
+  await waitText('#result-title','Saved decision · Version 2');
+  await click('#more-figures summary');
+  await waitText('#plan-insights','Commitment');
+  await nav('profile-page');
+  page.once('dialog',d=>d.accept());
+  await click('#end-session');
+  await waitText('#session-status','session has ended');
   assert.deepEqual(errors,[]);
-  await closeDemo(page);
+  await page.close();
   console.log(width,'passed');
 }
 
@@ -452,21 +533,22 @@ async function recovery(browser){
     attempt++;
     if(attempt===1) {
       await delayed;
-      await route.fulfill({status:429,json:{detail:'All demo spaces are occupied.'}});
+      await route.fulfill({status:429,json:{detail:'Wallnut is at capacity.'}});
     } else if(attempt===2) await route.abort('internetdisconnected');
     else await route.continue();
   });
   await page.goto(base);
-  await page.getByText(/may be waking up/).waitFor();
+  await page.getByText(/Still loading your records/).waitFor();
   release();
-  await page.getByText(/spaces are occupied/).waitFor();
+  await page.getByText(/at capacity/).waitFor();
   await page.locator('#retry').click();
   await page.getByText(/Could not reach Wallnut/).waitFor();
   await page.locator('#retry').click();
   await page.waitForSelector('main:visible');
-  await page.locator('#sidebar .brand').focus();
+  await page.locator('#masthead .brand').focus();
   await page.keyboard.press('Tab');
   assert.equal(await page.evaluate(()=>document.activeElement.hash),'#dashboard');
+  await page.click('#dashboard .projection summary');
   const projection=page.getByRole('slider',{name:'Inspect daily projection'});
   const before=await projection.getAttribute('aria-valuetext');
   await projection.press('ArrowRight');
@@ -481,10 +563,72 @@ async function recovery(browser){
   console.log('Delayed start, quota, offline retry, keyboard focus and readiness passed');
 }
 
+async function delayedNavigation(browser) {
+  const page=await browser.newPage({viewport:{width:844,height:680}});
+  page.setDefaultTimeout(15000);
+  let external=0;
+  await page.route('**/api/meta',async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,json:{...await response.json(),extractor:'gemini'}});
+  });
+  await page.route('**/api/insights',async route=>{
+    if(!route.request().postDataJSON().external) return route.continue();
+    external++;
+    await route.fulfill({json:{mode:'provider_limit',lines:{Summary:'Local summary'}}});
+  });
+  await page.goto(base);
+  await page.waitForSelector('#month-insights button:enabled');
+  assert.equal(external,0);
+  await page.click('#month-insights button');
+  await page.getByText(/Gemini quota reached/).waitFor();
+  assert.equal(external,1);
+  await page.selectOption('#period','projected');
+  assert.match(await page.innerText('#monthly'),/68,410/);
+  await page.click('#quick button[type=submit]');
+  await page.waitForSelector('#trace-link:visible');
+  await page.click('nav a[href="#inbox"]');
+  await page.waitForSelector('#external:visible');
+  assert.equal(await page.isChecked('#external'),false);
+  await page.route('**/process?external=true',route=>route.fulfill({status:429,json:{detail:'Quota reached'}}));
+  await page.check('#external');
+  await page.fill('#evidence-form textarea','INR 55 spent at Store on 20-11-2026.');
+  await page.click('#evidence-form button');
+  await page.getByText('Extract locally').first().click();
+  await page.waitForSelector('#editor:visible');
+  await page.click('#close-editor');
+  await page.click('nav a[href="#dashboard"]');
+  let resume;
+  const hold=new Promise(resolve=>resume=resolve);
+  await page.route('**/api/decisions/4',async route=>{
+    const response=await route.fetch();
+    await hold;
+    await route.fulfill({response});
+  });
+  await Promise.all([page.waitForRequest('**/api/decisions/4'),page.click('#recent button:first-child')]);
+  await page.click('nav a[href="#transactions"]');
+  await page.waitForSelector('#events:visible');
+  const complete=page.waitForResponse('**/api/decisions/4');
+  resume();
+  await complete;
+  await page.waitForLoadState('networkidle');
+  assert.ok(await page.isVisible('#events'));
+  for(const width of [320,375,430,768,771,820,1000,1001,1024,1280]) {
+    await page.setViewportSize({width,height:800});
+    for(const hash of ['dashboard','planner','transactions','inbox','history','forecast','profile-page','technical']) {
+      await page.evaluate(h=>location.hash=h,hash);
+      await page.waitForSelector('#'+hash+':visible');
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0,hash+' overflow at '+width);
+    }
+  }
+  await closeDemo(page);
+  console.log('Consent, local fallback, delayed navigation, projected income and 80 layout checks passed');
+}
+
 (async()=>{
   const browser = channel==='firefox' ? await firefox.launch() : await chromium.launch({channel,headless:true});
   console.log(channel, browser.version());
   try {
+    if(!hosted) await delayedNavigation(browser);
     await recovery(browser);
     for (const width of [1440,390,320,1024]) await exercise(browser,width);
   } finally {

@@ -28,7 +28,7 @@ def test_release_controls(pg,mongo,monkeypatch):
             assert visitor.post('/api/session').status_code==429
         pg.execute('UPDATE wallnut.sessions SET writes=100')
         assert c.post('/api/requests/1/decide').status_code==429
-        assert c.get('/api/audit').json()==[]
+        assert len(c.get('/api/audit').json())==3
         assert c.post('/api/session/reset',json={'confirm':True}).is_success
         pg.execute('UPDATE wallnut.sessions SET upload_bytes=8388608')
         sample=Path('buyorwait/seed_assets/receipt_stylehub.png').read_bytes()

@@ -9,6 +9,7 @@ from .db import OUTLOOK, PLANNER, SCHEMA, TRANSACTIONS, SHOWCASE
 from .extract import RuleExtractor
 from .gate import process_evidence
 from .seed import seed
+from .services import decide
 
 CLEANUP_SECONDS = 60
 MAX_SESSIONS = 16
@@ -94,7 +95,7 @@ def create(conn, client, settings, previous=None):
             count = conn.execute('SELECT count(*) AS n FROM wallnut.sessions WHERE name IS DISTINCT FROM %s',
                                  (previous,)).fetchone()['n']
             if count >= MAX_SESSIONS:
-                raise CapacityError('All demo spaces are occupied. Try again after a session expires.')
+                raise CapacityError('Wallnut is at capacity. Please try again later.')
         conn.execute(sql.SQL('CREATE SCHEMA {}').format(sql.Identifier(name)))
         conn.execute('INSERT INTO wallnut.sessions(name,expires_at) VALUES (%s, now())', (name,))
     select_schema(conn, name)
@@ -111,6 +112,9 @@ def create(conn, client, settings, previous=None):
         result = process_evidence(conn, mongo, RuleExtractor(), eid, settings.as_of())
         if result['candidate']['validation']['result'] != status:
             raise RuntimeError('Incomplete sample evidence')
+    # Build the opening history only after every source has been reconciled.
+    for request_id in (2, 3, 1):
+        decide(conn, request_id, settings.as_of())
     with conn.transaction():
         expires = conn.execute("""
             UPDATE wallnut.sessions SET expires_at = now() + make_interval(mins => %s)

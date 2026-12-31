@@ -12,79 +12,102 @@
   <script src="app.js" defer></script>
 </head>
 <body>
-<aside id="sidebar">
-  <a href="#dashboard" class="brand"><img src="walnut.svg" alt="">Wallnut</a>
-  <nav aria-label="Main">
-    <a href="#dashboard" data-icon="grid">Dashboard</a>
-    <a href="#planner" data-icon="bag">Purchase planner</a>
-    <a href="#transactions" data-icon="swap">Transactions</a>
-    <a href="#forecast" data-icon="chart">Forecast</a>
-    <a href="#history" data-icon="history">History</a>
-    <a href="#technical" data-icon="code">Under the Hood</a>
-  </nav>
-  <a class="person" href="#profile-page"><span>A</span><div>Asha<small>Demo profile</small></div><i data-icon="settings"></i></a>
-</aside>
-<div class="workspace">
-<header class="top">
-  <button id="menu" aria-controls="sidebar" aria-expanded="false" aria-label="Toggle navigation" data-icon="menu"></button>
-  <a class="mobile-brand brand" href="#dashboard"><img src="walnut.svg" alt="">Wallnut</a>
-  <h1 tabindex="-1">Dashboard</h1>
-  <div class="session"><span class="demo">Demo</span><span id="sim-date" data-icon="calendar"></span></div>
-  <button id="reset" type="button" class="secondary" disabled data-icon="reset">Start Over</button>
+<header id="masthead">
+  <div class="bar">
+    <a href="#dashboard" class="brand"><img src="walnut.svg" alt="">Wallnut</a>
+    <span id="sim-date"></span>
+    <nav aria-label="Main">
+      <a href="#dashboard" data-icon="grid">Overview</a>
+      <a href="#forecast" data-icon="chart">Forecast</a>
+      <a href="#transactions" data-icon="swap">Records</a>
+      <a href="#inbox" data-icon="bill">Scan</a>
+      <button id="menu" aria-controls="more" aria-expanded="false" data-icon="menu">More</button>
+      <div id="more">
+        <a href="#planner" data-icon="bag">Planner</a>
+        <a href="#history" data-icon="history">History</a>
+        <a href="#profile-page" data-icon="settings">Assumptions</a>
+        <a href="#technical" data-icon="code">Under the Hood</a>
+      </div>
+    </nav>
+  </div>
 </header>
-<div class="notice"><span id="session-status" role="status">Preparing Asha’s demo…</span> <button id="retry" hidden type="button">Start a fresh demo</button></div>
+<div class="notice"><span id="session-status" role="status">Opening Wallnut…</span><button id="retry" hidden type="button">Reopen Wallnut</button></div>
 <main hidden>
+  <h1 tabindex="-1">Overview</h1>
   <p id="toast" role="status" aria-live="polite" class="toast" hidden></p>
   <section id="dashboard" class="page">
-    <div class="hero">
-      <article class="wallet panel">
-        <div class="wallet-label" data-icon="wallet">Safe to spend today</div>
-        <strong id="capacity"></strong>
-        <div class="wallet-data">
-          <div>Current balance<b id="balance"></b></div>
-          <div>Minimum reserve<b id="reserve"></b></div>
-        </div>
-      </article>
-      <form class="panel checker" id="quick">
-        <h2>Can I afford it?</h2>
-        <div id="samples" aria-label="Sample purchases"></div>
-        <div class="quick-fields">
-          <label>Purchase<input name="item" required maxlength="100" placeholder="Item name"></label>
-          <label>Price (₹)<input name="amount" type="number" min="0.01" max="9999999999.99" step="0.01" required></label>
-        </div>
-        <label id="quick-category" hidden>Category<select name="category" data-categories data-ids></select></label>
-        <button type="submit">Check affordability <i data-icon="arrow"></i></button>
-      </form>
+    <div class="wallet">
+      <p id="greeting"></p>
+      <strong id="capacity"></strong>
+      <p>safe to spend today without missing a bill or your savings goal</p>
+      <details>
+        <summary>Why this amount?</summary>
+        <dl class="facts">
+          <div><dt>Cash on hand</dt><dd id="balance"></dd></div>
+          <div><dt>Lowest projected balance</dt><dd id="low"></dd></div>
+          <div><dt>Minimum reserve</dt><dd id="reserve"></dd></div>
+        </dl>
+        <p id="limit-note"></p>
+        <a href="#forecast">See the 90-day forecast</a>
+      </details>
     </div>
-    <div class="overview">
-      <article class="panel projection">
-        <div class="heading"><h2>90-day forecast</h2><a href="#forecast" data-icon="expand">Explore</a></div>
-        <div id="mini"></div>
-      </article>
-      <article class="panel"><div class="heading"><h2>Coming up</h2><a href="#forecast">View all</a></div><div id="upcoming"></div></article>
-    </div>
-    <div class="overview">
-      <article class="panel">
-        <div class="heading"><h2>November overview</h2><select id="period" aria-label="Monthly figures"><option value="actual">Actual to date</option><option value="projected">Projected</option></select></div>
-        <div id="monthly"></div>
-        <div id="goal"></div>
-      </article>
-      <article class="panel"><div class="heading"><h2>Spending by category</h2></div><div id="categories"></div></article>
-    </div>
-    <article class="panel"><h2>Spending insights</h2><div class="brief" id="month-insights"></div></article>
-    <article class="panel"><div class="heading"><h2>Recent decisions</h2><a href="#history">View history</a></div><div id="recent"></div></article>
+    <form class="panel" id="quick">
+      <h2><span class="wide">Can I buy this without missing a bill or falling short of my savings goal?</span><span class="compact">Check a purchase</span></h2>
+      <p class="muted">Checking saves a decision without spending money.</p>
+      <div class="quick-fields">
+        <label>Item<input name="item" required maxlength="100" placeholder="Item name"></label>
+        <label>Price (₹)<input name="amount" type="number" min="0.01" max="9999999999.99" step="0.01" required></label>
+        <label id="quick-category">Category<select name="category" data-categories data-ids></select></label>
+        <button type="submit">Check affordability</button>
+      </div>
+      <div class="saved"><strong>Saved purchases</strong><div id="samples"></div></div>
+    </form>
+    <article id="activity-section">
+      <div class="heading"><h2>Recent activity</h2><a href="#transactions">All records</a></div>
+      <div id="activity"></div>
+    </article>
+    <article id="recent-section" hidden><div class="heading"><h2>Recent decisions</h2><a href="#history">View history</a></div><div id="recent"></div></article>
+    <section class="month">
+      <div class="heading"><h2>November at a glance</h2><a href="#forecast">Open 90-day forecast</a></div>
+      <div class="overview">
+        <article class="panel">
+          <div class="heading"><h3>November</h3><select id="period" aria-label="Monthly figures"><option value="actual">Actual to date</option><option value="projected">Projected</option></select></div>
+          <div id="monthly"></div><div id="goal"></div>
+          <h3>Spending by category</h3><div id="categories"></div>
+        </article>
+        <article class="panel"><div class="heading"><h3>Coming up</h3><a href="#transactions">All records</a></div>
+          <div id="upcoming"></div><div class="brief" id="month-insights"></div>
+        </article>
+      </div>
+    </section>
+    <details class="panel projection"><summary>90-day forecast</summary><div id="mini"></div><a href="#forecast">Explore forecast</a></details>
   </section>
   <section id="forecast" class="page" hidden>
     <article class="panel">
-      <div class="heading"><h2>Balance &amp; savings</h2><select id="overlay" aria-label="Compare purchase"><option value="">Without a purchase</option></select></div>
-      <p class="muted" id="forecast-note"></p>
+      <div class="heading"><h2>Preview a change</h2><small>Previews save nothing</small></div>
+      <form id="scenario" class="row">
+        <label>Purchase<select id="scenario-request" name="rid"></select></label>
+        <label>Price (₹)<input name="price" type="number" min="0.01" max="9999999999.99" step="0.01" required></label>
+        <label>Purchase date<input name="proposed_date" type="date" required></label>
+        <label>Split term (months)<input name="tenure_months" type="number" min="1" max="120" placeholder="Original terms"></label>
+        <button type="submit">Preview</button>
+        <button type="button" class="secondary" id="wait-month">Wait one month</button>
+      </form>
+      <p class="muted" id="forecast-note" role="status"></p>
+      <button id="view-preview" hidden>View comparison</button>
+    </article>
+    <article class="panel">
+      <div class="heading"><h2>90-day forecast</h2><select id="metric" aria-label="Chart metric"><option value="balance">Balance</option><option value="savings">Savings</option></select></div>
       <div id="full-chart"></div>
     </article>
-    <article class="panel"><h2>Upcoming commitments</h2><div id="calendar"></div></article>
+    <section><h2>Key daily checkpoints</h2><div id="checkpoints" class="panel"></div></section>
+    <section><h2>Saved decisions</h2><div id="forecast-history"></div></section>
+    <details class="panel"><summary>All upcoming commitments</summary><div id="calendar"></div></details>
   </section>
-  <section id="history" class="page panel" hidden><h2>Saved decisions</h2><p class="muted">Each check saves a version in this demo. Previews stay unsaved.</p><div id="versions"></div></section>
-  <section id="profile-page" class="page panel" hidden>
-    <h2>Asha’s preferences</h2>
+  <section id="history" class="page panel" hidden><h2>Saved decisions</h2><p class="muted">Each check saves a new version. Previews stay unsaved.</p><div id="versions"></div></section>
+  <section id="profile-page" class="page" hidden>
+    <section class="panel">
+    <h2>Safety floor &amp; savings goal</h2>
     <p id="profile" class="muted"></p>
     <form id="goals" class="grid-form">
       <label>Minimum reserve (₹)<input name="min_balance_threshold" type="number" min="0" max="9999999999.99" step="0.01" required></label>
@@ -92,13 +115,21 @@
       <button>Save preferences</button>
     </form>
     <p>Changes apply to new forecasts and checks. Past decisions keep their original assumptions.</p>
+    <p id="impact-summary" role="status"></p></section>
+    <a href="#technical" class="tools-link">Under the Hood <small>Data model, queries and decision audit →</small></a>
+    <section class="reset-zone"><h2>Start over</h2>
+    <p>Restore Asha’s original records. This removes your edits, uploads, plans and saved decisions across all open tabs.</p>
+    <div class="row">
+      <button id="reset" class="danger" disabled>Start over</button>
+    </div></section>
+    <div class="heading"><span id="expiry"></span><button id="end-session" class="secondary">End session</button></div>
   </section>
 
   <div id="transactions" class="page" hidden>
     <section class="panel" id="events">
-      <div class="row"><h2>Transactions</h2>
+      <div class="row"><h2>Records</h2>
         <button id="add-event">Add transaction</button>
-        <button id="import-event" class="secondary">Import evidence</button>
+        <a id="import-event" href="#inbox">Scan a receipt or message</a>
       </div>
       <p id="impact" role="status"></p>
       <form id="filters">
@@ -111,45 +142,72 @@
         <button type="reset" class="secondary">Clear filters</button></div></details>
       </form>
       <p class="muted" id="found" role="status"></p>
+      <p class="series-note">Recurring payments repeat from their start date. Editing or removing a series affects past and future dates, including those beyond the 90-day forecast.</p>
       <div id="records"></div>
     </section>
-    <section id="inbox" class="panel">
-      <h2>Evidence inbox</h2>
+  </div>
+  <section id="inbox" class="page panel" hidden>
+      <h2>Add a receipt or message</h2>
       <p id="disclosure" class="muted"></p>
       <form id="evidence-form">
         <label>Source <select name="kind"><option>SMS</option><option>EMAIL</option><option value="receipt">Receipt image</option></select></label>
         <label>Message <textarea name="raw_text" rows="3" required maxlength="2000" placeholder="Paid 450 to Ravi"></textarea></label>
         <label hidden>PNG or JPEG · up to 5 MB, 12 megapixels <input type="file" accept="image/png,image/jpeg" name="receipt" disabled required></label>
-        <label hidden><input id="external" type="checkbox"> Send this fictional message or receipt to Gemini for extraction</label>
+        <label hidden><input id="external" type="checkbox"> Send this message or receipt to Gemini for extraction</label>
         <button>Extract for review</button>
       </form>
-      <div id="sources"></div>
+      <p id="scan-impact" role="status"></p>
+      <h2>Saved receipts and messages</h2><div id="recent-scans" class="row"></div><div id="sources"></div>
     </section>
 
-  </div>
+  <section id="decision" class="page" hidden>
+    <div class="heading"><a href="#dashboard">← Back to Overview</a><a href="#planner">Purchase planner</a></div>
+    <article class="panel answer">
+      <span id="d-status" class="badge"></span>
+      <h2 id="result-title" tabindex="-1">Decision</h2>
+      <p id="decision-empty" class="muted"></p>
+      <div id="decision-body" hidden>
+        <p id="d-summary"></p>
+        <dl class="facts" id="key-figures"></dl>
+        <div class="row"><button id="try-scenario">Try what-if or wait</button><a id="compare-link" href="#forecast">Inspect 90-day impact</a><a id="trace-link" href="#technical">Inspect math</a></div>
+      </div>
+    </article>
+    <div id="decision-detail">
+      <section id="repayments"><h2>Repayment schedule</h2>
+        <table id="plan-table"><thead><tr><th>#</th><th>Due</th><th class="num">Payment</th></tr></thead><tbody></tbody></table>
+      </section>
+      <section id="cuts"><h2>What spending cuts could cover</h2>
+        <table id="cuts-table"><thead><tr><th>Category</th><th class="num">Cut per 30 days</th><th>Over</th></tr></thead><tbody></tbody></table>
+        <p id="reduction-note"></p>
+      </section>
+      <section><h2>Compare payment options</h2>
+        <p class="muted">Eligible cash comes first, then the lowest total cost and shortest term.</p>
+        <div id="comparison"></div>
+        <a href="#option-form" id="add-terms">Add custom EMI or BNPL terms</a>
+      </section>
+      <details id="more-figures"><summary>Balance, savings goal and deadline</summary>
+        <dl class="facts" id="d-facts"></dl>
+        <div class="brief" id="plan-insights"></div>
+        <p id="assumptions" class="muted"></p>
+      </details>
+      <details id="later"><summary>Events beyond the chart</summary><ul></ul></details>
+      <details id="impact-chart"><summary id="curve-title"></summary><div id="curves"></div></details>
+      <details id="past"><summary>Decision history</summary><div class="table-scroll"><table id="versions-table"><thead><tr><th>Version</th><th>Status</th><th>Valid from</th><th>Valid to</th></tr></thead><tbody></tbody></table></div></details>
+    </div>
+  </section>
   <div id="planner" class="page" hidden>
   <section id="requests" class="panel">
-    <h2>Purchase planner</h2>
-    <form id="scenario" class="row">
-      <label>Purchase <select id="scenario-request" name="rid"></select></label>
-      <label>Price <input name="price" type="number" min="0.01" step="0.01" required></label>
-      <label>Purchase date <input name="proposed_date" type="date" required></label>
-      <label>Split term in months <input name="tenure_months" type="number" min="1" max="120" placeholder="Original terms"></label>
-      <button type="submit">Preview</button>
-      <button type="button" class="secondary" id="wait-month">Wait one month</button>
-    </form>
-    <p class="muted">Preview changes no records. A term override applies to all split plans at their listed rates. Decide saves the original purchase at today’s date.</p>
-    <div class="table-wrap"><table id="requests-table">
-      <thead><tr><th>Request</th><th>Category</th><th class="num">Amount</th><th>Deadline</th><th>Status</th><th>Payment options</th><th></th></tr></thead>
-      <tbody></tbody>
-    </table></div>
+    <div class="heading"><h2>Purchase planner</h2><a href="#forecast">Preview a change</a></div>
+    <p class="muted">Decide saves a version at the original price for today. A preview leaves your records unchanged.</p>
+    <h3>Saved purchases</h3>
+    <div id="purchases"></div>
     <div class="split">
       <form id="request-form" class="grid-form">
         <h3>New purchase</h3>
         <label>What is it? <input name="description" maxlength="200" required></label>
         <label>Amount <input name="requested_amount" type="number" min="0.01" step="0.01" required></label>
         <label>Category <select name="category_id" data-categories data-ids></select></label>
-        <label>Deadline <input name="target_deadline" type="date"></label>
+        <label>Deadline (optional) <input name="target_deadline" type="date"></label>
         <button type="submit">Add purchase</button>
       </form>
       <form id="option-form" class="grid-form">
@@ -157,39 +215,18 @@
         <label>Request <select name="request_id" id="option-request"></select></label>
         <label>Plan <select name="plan_type"><option>EMI</option><option>BNPL</option></select></label>
         <label>Tenure (months) <input name="tenure_months" type="number" min="1" max="120" value="3" required></label>
-        <label>Interest (basis points / year) <input name="interest_rate_bps" type="number" min="0" value="1200" required></label>
-        <label>Processing fee <input name="processing_fee" type="number" min="0" step="0.01" value="199" required></label>
+        <label>Annual interest (%) <input name="annual_rate" type="number" min="0" max="100" step="0.01" value="12" required></label>
+        <label>Processing fee (₹) <input name="processing_fee" type="number" min="0" step="0.01" value="199" required></label>
         <button type="submit">Add option</button>
       </form>
     </div>
   </section>
 
-  <section id="decision" class="panel" hidden>
-    <h2 id="result-title" tabindex="-1">Decision</h2>
-    <p id="decision-empty" class="muted">Pick a request and press Decide.</p>
-    <div id="decision-body" hidden>
-      <div class="verdict">
-        <span id="d-status" class="badge"></span>
-        <p id="d-summary"></p>
-      </div>
-      <dl class="facts" id="d-facts"></dl><div class="row"><a id="compare-link" href="#forecast">Explore forecast</a><a id="trace-link" href="#technical">Under the Hood</a></div>
-      <div class="brief" id="plan-insights"></div>
-      <div id="comparison"></div>
-      <p id="assumptions" class="muted"></p>
-      <details id="later"><summary>Events beyond the chart</summary><ul></ul></details>
-      <h3 id="curve-title"></h3>
-      <div id="curves"></div>
-      <p id="reduction-note"></p>
-      <div class="split">
-        <div><h3>Payment plan</h3><table id="plan-table"><thead><tr><th>#</th><th>Due</th><th class="num">Amount</th></tr></thead><tbody></tbody></table></div>
-        <div><h3>Spending changes</h3><table id="cuts-table"><thead><tr><th>Category</th><th class="num">Cut per 30 days</th><th>Over</th></tr></thead><tbody></tbody></table></div>
-        <div><h3>Saved decisions</h3><table id="versions-table"><thead><tr><th>Decision</th><th>Status</th><th>Valid from</th><th>Valid to</th></tr></thead><tbody></tbody></table></div>
-      </div>
-    </div>
-  </section>
+
 
   </div>
   <div id="technical" class="page" hidden>
+    <div class="heading" id="trace-context"><a href="#planner" id="return-planner">← Return to planner</a><span id="trace-name"></span></div>
     <div class="row" id="tools" role="group" aria-label="Under the Hood views"></div>
     <section class="panel" id="architecture">
       <h2>From a receipt to a recommendation</h2>
@@ -212,9 +249,9 @@
     </section>
     <section class="panel" id="evidence-lab" hidden>
       <h2>Evidence to ledger</h2>
-      <p>Inspect prepared examples or process a fictional alert locally. The new proposal stays outside the forecast until confirmed.</p>
-      <div class="row"><button id="run-sample">Process sample SMS</button><a href="#transactions">Manage transactions</a></div>
-      <label>Source in this demo <select id="source-select"></select></label>
+      <p>Inspect saved records or process the PaperWorks message locally. The new proposal stays outside the forecast until confirmed.</p>
+      <div class="row"><button id="run-sample">Process PaperWorks SMS</button><a href="#transactions">Manage transactions</a></div>
+      <label>Saved source <select id="source-select"></select></label>
       <div id="pair"></div><p id="lab-effect" role="status"></p>
     </section>
     <section class="panel" id="breakdown" hidden>
@@ -224,12 +261,12 @@
     <section class="panel" id="inside" hidden>
       <h2>Query explorer</h2>
       <p>Read-only templates · PostgreSQL chooses the plan on your current data. Results and EXPLAIN ANALYZE run separately.</p>
-      <label>Query <select id="query-name"><option value="events">Events by user and date</option><option value="winners">Which records count?</option><option value="versions">Purchase links and versions</option><option value="daily">Saved daily margins</option></select></label>
+      <label>Query <select id="query-name"><option value="index">Index plan with sequential scans discouraged</option><option value="events" selected>Events by user and date</option><option value="winners">Which records count?</option><option value="versions">Purchase links and versions</option><option value="daily">Saved daily margins</option></select></label>
       <button id="explain-btn">Run and explain</button><div id="explain-out" aria-live="polite"></div>
     </section>
     <section id="audit" class="panel" hidden>
       <h2>Decision audit</h2>
-      <p>Verify the SHA-256 links and selected fields in this demo. Editing a sealed amount illustrates detection. Restore it here without resetting your finances.</p>
+      <p>Verify the SHA-256 links and selected fields. Test integrity by changing a sealed amount. Restore it here without resetting your finances.</p>
       <details><summary>What does verification cover?</summary>
         <p>The hash includes decision ID, request ID, affordability status, amount safe to pay, earliest safe date, chosen option ID, minimum threshold, valid start time, creation time and previous hash. Verification recomputes these values and checks each link in audit order.</p>
         <p>An intact chain shows agreement with the stored hashes. It does not authenticate receipts, forecasts, full analyses or every database field.</p>
@@ -240,26 +277,30 @@
   </div>
     <dialog id="editor" aria-labelledby="editor-title">
       <div class="row"><h2 id="editor-title"></h2><button class="secondary" id="close-editor">Close</button></div>
+      <div class="review-columns">
       <div id="pipeline"></div>
       <form id="event-form" class="grid-form">
-        <label>Type <select name="event_type"><option>EXPENSE</option><option>INCOME</option><option>BILL</option><option>TRANSFER</option><option>INVESTMENT</option></select></label>
-        <label>Category <select name="category" data-categories data-allow-none></select></label>
-        <label>Amount <input name="amount" type="number" min="0.01" step="0.01" required></label>
-        <label>Currency <select name="currency" data-currencies></select></label>
-        <label>Date <input name="event_date" type="date" required></label>
-        <label>Status <select name="status"><option>CLEARED</option><option>PENDING</option><option>SCHEDULED</option></select></label>
-        <label>Repeats <select name="recurrence_interval"><option value="">Never</option><option>DAILY</option><option>WEEKLY</option><option>MONTHLY</option><option>QUARTERLY</option><option>YEARLY</option></select></label>
         <label>Merchant or description <input name="description" maxlength="200"></label>
-
-        <label>Direction <select name="direction"><option value="-">Money out</option><option value="+">Money in</option></select></label>
+        <label>Amount <input name="amount" type="number" min="0.01" step="0.01" required></label>
+        <label>Date <input name="event_date" type="date" required></label>
         <label>Possible duplicate <select name="match"><option value="">Check details</option><option value="same">Same purchase · count once</option><option value="separate">Separate purchase</option></select></label>
+        <details id="extra-fields"><summary>Type, category, currency and recurrence</summary>
+          <div class="grid-form">
+            <label>Type <select name="event_type"><option>EXPENSE</option><option>INCOME</option><option>BILL</option><option>TRANSFER</option><option>INVESTMENT</option></select></label>
+            <label>Category <select name="category" data-categories data-allow-none></select></label>
+            <label>Currency <select name="currency" data-currencies></select></label>
+            <label>Status <select name="status"><option>CLEARED</option><option>PENDING</option><option>SCHEDULED</option></select></label>
+            <label>Repeats <select name="recurrence_interval"><option value="">Never</option><option>DAILY</option><option>WEEKLY</option><option>MONTHLY</option><option>QUARTERLY</option><option>YEARLY</option></select></label>
+            <label>Direction <select name="direction"><option value="-">Money out</option><option value="+">Money in</option></select></label>
+          </div>
+        </details>
         <button type="submit">Save transaction</button>
       </form>
+      </div>
       <div id="editor-actions" class="row"></div>
       <p id="editor-error" role="alert"></p>
     </dialog>
+
 </main>
-<footer id="expiry"></footer>
-</div>
 </body>
 </html>

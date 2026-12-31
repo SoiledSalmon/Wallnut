@@ -1,19 +1,24 @@
 // Only text nodes receive ledger values, documents or database output.
 const views = {architecture:'Architecture',model:'Data model','evidence-lab':'Evidence',breakdown:'Decision',inside:'Queries',audit:'Audit'};
 const steps = [
-  ['Browser','Asha’s visitor cookie selects a temporary workspace. This browser submits fictional evidence or purchase terms to the API.','evidence-lab'],
+  ['Browser','A session cookie links Asha’s records to this browser. The browser sends a receipt, message or purchase terms to the API.','evidence-lab'],
   ['FastAPI','The server checks the session, limits uploads and validates inputs. A session lock keeps simultaneous changes in order.','evidence-lab'],
   ['MongoDB','The original document and proposed interpretation stay linked. GridFS holds the receipt image.','evidence-lab'],
-  ['Validation','Local rules or optional Gemini propose fields. The gate checks dates, currency rates, ownership and duplicates. A visitor reviews imports before posting.','evidence-lab'],
+  ['Validation','Local rules or optional Gemini propose fields. The gate checks dates, currency rates, ownership and duplicates. You review imports before posting.','evidence-lab'],
   ['PostgreSQL','Effective events feed dated movements. fn_plan checks reserve, savings and deadline constraints over competing schedules. Gemini cannot choose a plan.','inside'],
-  ['Decision','A preview is read-only. Saving creates a version, forecast and linked audit record. Optional AI can organize verified explanation choices.','breakdown']
+  ['Decision','A preview is read-only. Saving creates a version, forecast and linked audit record. Gemini can organize verified explanation choices.','breakdown']
 ];
 const fold=(title,...content)=>el('details',{},el('summary',{},title),...content);
 const codeBlock=value=>el('pre',{class:'code'},typeof value==='string'?value:JSON.stringify(value,null,2));
 const note=text=>el('p',{class:'muted'},text);
 
 function showTool(id) {
+  state.view++;
   state.tool=id;
+  const trace=state.trace;
+  const record=state.chain?.find(r=>r.decision_id===trace?.decision?.decision_id);
+  $('#return-planner').href=trace?'#decision':'#planner';
+  $('#trace-name').textContent=trace ? purchaseName(trace.a.description)+' · '+cash(trace.a.price)+' · '+(record?'Version '+record.version:'Unsaved preview') : 'Engineering tools';
   for(const key of Object.keys(views)) {
     $('#'+key).hidden=key!==id;
     $('#tab-'+key).setAttribute('aria-pressed',String(key===id));
@@ -82,7 +87,7 @@ function drawEntity(name){
   $('#relations').replaceChildren(neighbors(true),el('div',{class:'entity-node'},name,
     el('small',{},t.constraints.find(c=>c.kind==='p')?.rule)),neighbors(false));
   $('#columns').replaceChildren(fold('Columns and constraints · '+name,
-    codeBlock(t.fields.map(f=>f.name+' · '+f.type+(f.required?' · required':'')).join('\n')),
+    codeBlock(t.fields.map(f=>(f.name==='demo_original'?'Original amount before integrity test':f.name)+' · '+f.type+(f.required?' · required':'')).join('\n')),
     ...t.constraints.map(c=>codeBlock(c.rule))));
 }
 async function drawPurchase(){
@@ -97,12 +102,12 @@ async function drawPurchase(){
 function displayEvidence(id){
   const list=$('#source-select');
   const doc=state.docs.find(d=>d._id===(id||list.value))||state.docs.find(d=>d.candidate?.action==='AMEND')||state.docs[0];
-  list.replaceChildren(...state.docs.map(d=>new Option([d.status,d.candidate?.action,d.kind,d.raw_text?.slice(0,72)].filter(Boolean).join(' · '),d._id)));
+  list.replaceChildren(...state.docs.map(d=>new Option([d.status,d.candidate?.action,sourceTitle(d),d.raw_text?.slice(0,72)].filter(Boolean).join(' · '),d._id)));
   list.value=doc._id;
   const c=doc.candidate;
   const event=state.events.find(e=>e.source_doc_id===doc._id);
-  const raw=el('article',{},el('h3',{},'1 · MongoDB'),note(doc.prepared?'Prepared example':'Session evidence'),badge(doc.status),el('p',{},doc.raw_text),codeBlock('_id = '+doc._id));
-  if(doc.file_ref) raw.append(el('img',{src:'/api/evidence/'+doc._id+'/image',alt:'Receipt evidence'}),note(doc.ocr?.origin||'Prepared sample text'),codeBlock(doc.ocr?.text||''));
+  const raw=el('article',{},el('h3',{},'1 · MongoDB'),note('Saved source · '+doc.kind),badge(doc.status),el('p',{},doc.raw_text),codeBlock('_id = '+doc._id));
+  if(doc.file_ref) raw.append(el('img',{src:'/api/evidence/'+doc._id+'/image',alt:'Receipt evidence'}),note(doc.ocr?.origin||'Saved receipt text'),codeBlock(doc.ocr?.text||''));
   const gate=el('article',{},el('h3',{},'2 · Validation'));
   if(c) {
     gate.append(badge(c.validation.result),note((c.action||'No event')+' · confidence '+c.confidence),
@@ -138,10 +143,10 @@ function setTrace(a,decision,rid){
 }
 function openVersion(id){
   if(!id) return;
+  const view=++state.view;
   guarded(null,async()=>{
     const data=await api('/decisions/'+id);
-    await renderDecision(data,data.decision.request_id);
-    $('#decision').hidden=false;
+    if(view!==state.view || !await renderDecision(data,data.decision.request_id,null,view)) return;
     showTool('breakdown');
     $('#tools').scrollIntoView();
   });
@@ -165,13 +170,13 @@ function renderTrace(){
     $('#seal-'+record.decision_id).scrollIntoView({block:'nearest'});
   }));
   out.replaceChildren(el('h2',{},heading),el('strong',{},a.description+' · '+money(a.price)+' · '+fmtDate(a.proposed_date)),' ',badge(a.status),
-    el('p',{},a.summary),links,
+    el('p',{},readable(a.summary)),links,
     el('div',{class:'focus-box'},el('h3',{},'Tightest day · '+fmtDate(opt.floor_date)),
-      a.winner?'Selected '+opt.plan_type:'Cash simulation only · Wait preserves the baseline',
+      a.winner?'Selected '+opt.plan_type:'Cash projection only · Wait preserves the baseline',
       el('p',{},'Balance '+money(opt.lowest_balance)+' · reserve '+money(a.minimum)+' · margin '+money(opt.lowest_margin)),
       el('p',{},describeEvents(opt.floor_events,money)||'No ledger movements that day',' · payment '+money(opt.floor_payment)),
       el('p',{},'Savings in '+opt.goal_month.slice(0,7)+' · '+money(opt.savings_after)+' against '+money(a.goal)+' · deadline '+(a.deadline?fmtDate(a.deadline):'none'))));
-  if(record?.demo_original!=null) out.prepend(badge('Demonstration edit · safe amount changed','warn'));
+  if(record?.demo_original!=null) out.prepend(badge('Integrity test · safe amount changed','warn'));
   if(a.ledger){
     const events=a.ledger.events;
     out.append(el('h3',{},'Recorded inputs'),el('p',{},'Opening '+money(a.ledger.opening)+' · available on '+fmtDate(a.as_of)+' '+money(a.current_balance)),
@@ -208,6 +213,11 @@ async function runQuery(){
   const rid=state.requestMap||state.trace?.rid||state.requests[0].request_id;
   if(name==='daily'&&!id) return output.replaceChildren(note('Save a decision first.'));
   output.replaceChildren(note('Measuring the live query…'));
+  if(name==='index') {
+    const plan=await api(currentUser('explain'));
+    if(field.value===name) output.replaceChildren(note(plan.strategy),note(fmtDate(plan.start)+' to '+fmtDate(plan.end)),codeBlock(plan.plan.join('\n')));
+    return;
+  }
   const data=await api('/queries/'+name+'?request_id='+rid+(id?'&decision_id='+id:''));
   if(name!==field.value) return;
   const tree=(node,level=0)=>{
@@ -240,21 +250,21 @@ function verification(result){
 function renderAudit(){
   $('#audit-list').replaceChildren(...state.chain.map(r=>{
     const edited=r.demo_original!=null;
-    const act=txButton(edited?'Restore amount':'Edit for demo',e=>guarded(e.currentTarget,async()=>{
+    const act=txButton(edited?'Restore amount':'Test integrity',e=>guarded(e.currentTarget,async()=>{
       if(edited) verification(await api('/decisions/'+r.decision_id+'/restore',null));
       else {
-        if(!confirm('Change the sealed amount for decision #'+r.decision_id+' in this demo? You can restore it here.')) return;
+        if(!confirm('Change the sealed amount for decision #'+r.decision_id+'? You can restore it here.')) return;
         await api('/decisions/'+r.decision_id+'/tamper',null);
         await loadAudit();
-        $('#verify-result').textContent='Demonstration edit applied. Verify the chain to locate it.';
+        $('#verify-result').textContent='Integrity test applied. Verify the chain to locate it.';
       }
     }),edited?'secondary':'danger');
     const current=state.trace?.decision?.decision_id===r.decision_id;
     return el('article',{class:'audit-row'+(current?' current-seal':''),id:'seal-'+r.decision_id},
       el('h3',{},'Audit #'+r.audit_id+' → Decision #'+r.decision_id+' · Version '+r.version),
-      badge(r.tamper_flag?'Verification failed':edited?'Demonstration edit':'Sealed',r.tamper_flag?'bad':edited?'warn':'ok'),
+      badge(r.tamper_flag?'Verification failed':edited?'Integrity test':'Sealed',r.tamper_flag?'bad':edited?'warn':'ok'),
       el('p',{},'Request #'+r.request_id+' · '+fmtStamp(r.valid_time_start)+' → '+(r.valid_time_end?fmtStamp(r.valid_time_end):'current')),
-      el('p',{},'Safe amount · '+(edited?'demo change '+cash(r.demo_original)+' → ':'')+cash(r.amount_safe_to_pay)),
+      el('p',{},'Safe amount · '+(edited?'changed from '+cash(r.demo_original)+' → ':'')+cash(r.amount_safe_to_pay)),
       fold('Inspect chain link',codeBlock('Previous · '+(r.previous_hash||'GENESIS')+'\nCurrent · '+r.current_hash)),
       el('div',{class:'row'},txButton('Open decision',()=>openVersion(r.decision_id)),act));
   }));

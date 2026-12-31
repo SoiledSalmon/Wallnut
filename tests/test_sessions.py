@@ -58,17 +58,17 @@ def test_parallel_visitors_and_reset(pg, mongo):
         decisions = list(pool.map(lambda c: c.post('/api/requests/2/decide').json(), [a, b]))
         assert decisions[0]['forecast'] != decisions[1]['forecast']
         baseline_b = b.get('/api/users/1/forecast').json()
-        query_b = b.get('/api/queries/daily?decision_id=1').json()['rows']
-        assert query_b != a.get('/api/queries/daily?decision_id=1').json()['rows']
+        query_b = b.get('/api/queries/daily?decision_id=4').json()['rows']
+        assert query_b != a.get('/api/queries/daily?decision_id=4').json()['rows']
         assert eid not in b.get('/api/queries/events').text
         assert eid in a.get('/api/queries/events').text
-        assert a.post('/api/decisions/1/tamper').is_success
+        assert a.post('/api/decisions/4/tamper').is_success
         assert a.post('/api/audit/verify').json()['tampered'] == 1
         assert b.post('/api/audit/verify').json()['tampered'] == 0
-        assert not b.post('/api/decisions/1/restore').is_success
+        assert not b.post('/api/decisions/4/restore').is_success
         assert b.get('/api/users/1/forecast').json()==baseline_b
-        assert b.get('/api/queries/daily?decision_id=1').json()['rows']==query_b
-        assert a.post('/api/decisions/1/restore').json()['tampered']==0
+        assert b.get('/api/queries/daily?decision_id=4').json()['rows']==query_b
+        assert a.post('/api/decisions/4/restore').json()['tampered']==0
         before = b.get('/api/audit').json()
         assert before
         assert a.post('/api/session/reset').status_code == 422
@@ -82,11 +82,11 @@ def test_parallel_visitors_and_reset(pg, mongo):
         assert purchases(a) == initial
         restored = a.get('/api/users/1/events').json()
         assert [(e['amount'], e['status']) for e in restored] == [(e['amount'], e['status']) for e in events]
-        assert a.get('/api/audit').json() == []
+        assert len(a.get('/api/audit').json()) == 3
         assert len(a.get('/api/requests/2/options').json()) == 4
         assert a.post(f'/api/evidence/{eid}/process').status_code == 404
         assert b.get('/api/audit').json() == before
-        assert b.get('/api/decisions/1').json()['forecast'] == decisions[1]['forecast']
+        assert b.get('/api/decisions/4').json()['forecast'] == decisions[1]['forecast']
         a.cookies.set('wallnut', old, domain='testserver.local', path='/')
         assert a.get('/api/audit').status_code == 410
         assert mongo.unrelated.count_documents({}) == 1
@@ -129,7 +129,7 @@ def test_expiry_cleanup_and_restart(pg, mongo, monkeypatch):
         assert name not in mongo.client.list_database_names()
         assert start(a)['replaced']
         assert a.cookies['wallnut'] != token
-        assert a.get('/api/audit').json() == []
+        assert len(a.get('/api/audit').json()) == 3
         assert b.get('/api/users/1/evidence').json() == before
 
 

@@ -98,7 +98,7 @@ def test_tamper_then_verify(client):
     assert client.post('/api/audit/verify').json()['tampered'] == 0
     assert client.post(f'/api/decisions/{did}/tamper').status_code == 200
     v = client.post('/api/audit/verify').json()
-    assert v['tampered'] == 1 and client.get('/api/audit').json()[0]['tamper_flag'] is True
+    assert v['tampered'] == 1 and client.get('/api/audit').json()[-1]['tamper_flag'] is True
 
 
 def test_frontend_served(client):
@@ -123,18 +123,19 @@ def test_what_if_and_history(client):
     assert len(baseline['days']) == 90
     assert client.post(path + '/preview', json={'proposed_date': '2027-02-18'}).status_code == 422
     assert client.post(path + '/preview', json={'price': '1.001'}).status_code == 422
+    previous = client.get(path + '/decisions').json()
     preview = client.post(path + '/preview', json={'price': '42000', 'proposed_date': '2026-12-20',
                                                  'tenure_months': 5}).json()
     assert preview['winner']['upfront'] == '8400.00'
     assert preview['hypothetical']
-    assert client.get(path + '/decisions').json() == []
+    assert client.get(path + '/decisions').json() == previous
     assert client.get('/api/users/1/forecast').json() == baseline
     saved = client.post(path + '/decide').json()['decision']['analysis']
     assert saved['price'] == '45000.00' and saved['description'] == 'Laptop'
     assert saved['options'][0]['floor_events'][0]['label'] == 'AirNet'
     assert saved['winner']['final_date'] == '2027-01-20'
     assert saved['earliest_safe_date'] is None
-    assert client.get('/api/decisions/1').json()['decision']['analysis'] == saved
+    assert client.get('/api/decisions/4').json()['decision']['analysis'] == saved
     assert client.get('/api/users/1/forecast').json() == baseline
 
 def test_positive_expense_reduces_capacity_once(client):
@@ -157,7 +158,9 @@ def test_dashboard_history_and_profile(client):
     assert month['projected_spending'] == '38400.00'
     assert month['projected_savings'] == '30010.00'
     assert sum(float(row['amount']) for row in month['categories']) == 33400
-    assert client.get(path + 'history').json() == []
+    opening = client.get(path + 'history').json()
+    assert [v['affordability_status'] for v in opening] == ['SAFE_NOW', 'WAIT', 'SPLIT_PLAN']
+    assert client.post('/api/audit/verify').json()['tampered'] == 0
     before = client.post('/api/requests/2/decide').json()
     goals = {'min_balance_threshold': '30000', 'target_monthly_savings': '35000'}
     assert client.post(path + 'profile', json=goals | {'min_balance_threshold': -1}).status_code == 422
@@ -165,10 +168,11 @@ def test_dashboard_history_and_profile(client):
     assert client.get(path + 'forecast').json()['capacity'] == '0.00'
     assert client.post('/api/requests/2/decide').json()['decision']['affordability_status'] == 'WAIT'
     history = client.get(path + 'history').json()
-    assert [v['description'] for v in history] == ['Laptop', 'Laptop']
-    assert [v['version'] for v in history] == [2, 1]
+    assert [v['description'] for v in history[:2]] == ['Laptop', 'Laptop']
+    assert [v['version'] for v in history[:2]] == [3, 2]
+    assert history[2:] == opening
     assert history[1]['plan_type'] == 'BNPL'
-    original = client.get('/api/decisions/1').json()['decision']
+    original = client.get('/api/decisions/4').json()['decision']
     assert original['valid_time_end'] is not None
     assert original['analysis'] == before['decision']['analysis']
 
@@ -208,7 +212,7 @@ def test_review_edit_delete(client):
     reconcile(200)
     assert client.post(path + '/remove', json={'confirm':True}).is_success
     reconcile(0)
-    assert client.get('/api/decisions/1').json()['decision']['analysis'] == saved['analysis']
+    assert client.get('/api/decisions/4').json()['decision']['analysis'] == saved['analysis']
     assert not client.post(path, json=fields).is_success
     assert not client.post(path + '/remove', json={'confirm':True}).is_success
 
@@ -327,14 +331,14 @@ def test_snapshot_and_restore(client):
     assert client.post(f"/api/users/1/events/{bill['event_id']}/remove",json={'confirm':True}).is_success
     second = client.post('/api/requests/2/decide').json()['decision']
     assert bill not in second['analysis']['ledger']['events']
-    assert client.get('/api/decisions/1').json()['decision']['analysis']==first['analysis']
+    assert client.get('/api/decisions/4').json()['decision']['analysis']==first['analysis']
     before = client.get('/api/audit').json()
-    assert client.post('/api/decisions/1/tamper').is_success
-    assert not client.post('/api/decisions/1/tamper').is_success
+    assert client.post('/api/decisions/4/tamper').is_success
+    assert not client.post('/api/decisions/4/tamper').is_success
     assert client.post('/api/audit/verify').json()['tampered']==1
-    assert client.post('/api/decisions/1/restore').json()['tampered']==0
+    assert client.post('/api/decisions/4/restore').json()['tampered']==0
     assert client.get('/api/audit').json()==before
-    assert not client.post('/api/decisions/1/restore').is_success
+    assert not client.post('/api/decisions/4/restore').is_success
 
 
 

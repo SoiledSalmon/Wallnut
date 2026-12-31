@@ -4,17 +4,17 @@
 
 **Opening question:** “Asha has ₹33,510. How much can she spend today without missing rent, bills or her savings goal?”
 
-Use the default local mode. No Gemini key, account, real receipt or preliminary inbox processing is needed. Launch once before presenting so the initial downloads are complete. Use a fresh browser profile or confirm **Start Over** if the current demo can be discarded. Keep the launcher open.
+Use the default local mode. No Gemini key, account, real receipt or preliminary inbox processing is needed. Launch once before presenting so the initial downloads are complete. Use a fresh browser profile or confirm **Assumptions → Start over** if the current demo can be discarded. Keep the launcher open. On a phone, **More** contains Planner, History, Assumptions and Under the Hood.
 
 ## 1. Explain the dashboard
 
 The simulation date is **20 November 2026**. Asha earns ₹60,000 monthly and pays ₹20,000 rent. She wants a ₹10,000 reserve and ₹5,000 in monthly savings. Her opening dashboard shows ₹33,510 on hand, ₹30,010 projected November savings and **₹20,010 safe to spend**.
 
-Point to the ₹3,500 AirNet bill on 28 November. It brings the projected balance to ₹30,010 before salary. Subtract the ₹10,000 reserve to explain the ₹20,010 limit. The planner also checks the monthly goal.
+Open **Why ₹20,010 instead of ₹33,510?** and point to the ₹3,500 AirNet bill on 28 November. It brings the projected balance to ₹30,010 before salary. Subtract the ₹10,000 reserve to explain the ₹20,010 limit. The planner also checks the monthly goal.
 
 ## 2. Compare all three answers
 
-On **Dashboard**, select each sample and choose **Check affordability**. Return to Dashboard between examples. These checks save decisions. They do not spend money.
+On **Overview**, select each saved purchase and choose **Check affordability**. Return to Overview between examples. These checks save decisions. They do not spend money.
 
 | Sample | Expected answer | What to point out |
 | --- | --- | --- |
@@ -26,7 +26,7 @@ Use **Explore forecast** to inspect a day and compare balances with and without 
 
 ## 3. Change the decision without spending money
 
-In **Purchase planner**, select Laptop, enter **30000** for the price and choose **Wait one month**. Expect **Fits on selected date** for 20 December. This changes both price and date. The original laptop decision remains ₹45,000 in History. **Preview** evaluates temporary terms. **Decide** saves a version of the original request.
+In **Forecast**, select Laptop, enter **30000** for the price and choose **Wait one month**. Choose **View comparison** and expect **Fits on selected date** for 20 December. This changes both price and date. The original laptop decision remains ₹45,000 in History. **Preview** evaluates temporary terms. **Decide** saves a version of the original request.
 
 ## 4. Show the database behind the result
 
@@ -35,17 +35,17 @@ Reopen the saved laptop decision in **History** and choose **Under the Hood**. U
 - In the decision breakdown, point out the limiting day, financial events and selected schedule.
 - In **Evidence**, show how the AirNet amendment replaces ₹3,000 with ₹3,500. MongoDB preserves the original message. PostgreSQL determines which amount counts.
 - In **Data model** and **Queries**, inspect a relationship and a predefined query with its actual execution plan. Timings vary by machine.
-- In **Audit**, choose **Verify chain**, **Edit for demo**, then **Verify chain** again. Show the failed check. Choose **Restore amount** and verify again. This illustrates modification detection for selected fields only.
+- In **Audit**, choose **Verify chain**, **Test integrity**, then **Verify chain** again. Show the failed check. Choose **Restore amount** and verify again. This illustrates modification detection for selected fields only.
 
 ## 5. Correct a receipt and reset
 
-Do this last because it changes the starting figures. Open **Transactions → Import evidence**, choose **Receipt image**, select [the bundled StyleHub receipt](../buyorwait/seed_assets/receipt_stylehub.png) and choose **Extract for review**. Leave external processing off.
+Do this last because it changes the starting figures. Open **Scan**, choose **Receipt image**, select [the bundled StyleHub receipt](../buyorwait/seed_assets/receipt_stylehub.png) and choose **Extract for review**. Leave external processing off.
 
 The sample reads ₹6,000. Correct it to **₹600**, use **Test receipt** as the description, and confirm it as a separate expense. If OCR is unavailable, enter a cleared INR expense for ₹600 dated 14 November 2026 manually. Use only one entry.
 
-Expect **₹32,910 current balance** and **₹19,410 safe to spend**. For an imported receipt, **Source** shows the original evidence. A separate browser profile should still show ₹33,510 and ₹20,010.
+Expect **₹32,910 current balance** and **₹19,410 safe to spend**. For an imported receipt, **Records → Details → Source** shows the original evidence. A separate browser profile should still show ₹33,510 and ₹20,010.
 
-Finish with **Start Over** and confirm. The dashboard returns to the initial amounts and the visitor’s decision history clears. Stop with **Ctrl+C** when finished.
+Finish with **Assumptions → Start over** and confirm. The dashboard returns to the initial amounts and the three original decisions are restored. Stop with **Ctrl+C** when finished.
 
 ## If something looks wrong
 

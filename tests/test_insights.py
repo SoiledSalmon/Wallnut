@@ -97,7 +97,7 @@ def test_limits_fallback_and_verified_composition(pg,mongo,monkeypatch):
         assert explain(c,decision_id=decision['decision_id'],external=True)['mode']=='gemini'
         assert explain(c,external=True)['mode']=='daily_limit'
         assert len(calls)==5
-        assert c.get('/api/decisions/1').json()['decision']==decision
+        assert c.get('/api/decisions/'+str(decision['decision_id'])).json()['decision']==decision
         assert explain(c)['lines']==local['lines']
 
 
@@ -173,7 +173,7 @@ def test_incomplete_reply_never_hides_wait_or_shortfall(pg,mongo,monkeypatch):
         for invalid in ([],[{'heading':'Why this result','wording':0}],None):
             monkeypatch.setattr(insights,'compose',lambda key,facts:invalid)
             assert explain(c,decision_id=decision['decision_id'],external=True)==original|{'mode':'unavailable'}
-        assert c.get('/api/decisions/1').json()['decision']==decision
+        assert c.get('/api/decisions/'+str(decision['decision_id'])).json()['decision']==decision
 
 
 def test_extraction_requires_opt_in_and_allows_local_retry(pg, mongo, monkeypatch):

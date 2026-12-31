@@ -21,7 +21,7 @@ def catalog(conn):
 
 
 QUERIES = {
-    'events': ('Find source records by visitor and date, including excluded records.',
+    'events': ('Find source records by user and date, including excluded records.',
         """SELECT event_id, event_date, status, amount, currency, source_doc_id
 FROM financial_events WHERE user_id = %(user)s
 AND event_date BETWEEN %(start)s AND %(end)s AND removed_at IS NULL
@@ -39,7 +39,7 @@ WHERE t.user_id = %(user)s ORDER BY t.root_id, t.event_id"""),
 FROM requests r LEFT JOIN decisions d USING(request_id)
 LEFT JOIN audit_records a USING(decision_id)
 WHERE r.request_id = %(request)s ORDER BY d.decision_id"""),
-    'daily': ('Inspect the saved comparison at its lowest reserve margins. Wait simulates a cash payment.',
+    'daily': ('Inspect the saved comparison at its lowest reserve margins. Wait shows the impact of paying in full.',
         """SELECT day->>'forecast_date' AS day, day->>'payment' AS payment,
        day->>'projected_balance' AS balance,
        (day->>'headroom_above_min')::numeric AS margin

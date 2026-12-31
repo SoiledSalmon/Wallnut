@@ -93,8 +93,8 @@ def purchase(a, original=None):
             option = x['winner'] or x['options'][0]
             return f"{money(option['lowest_margin'])} above reserve and {money(option['savings_margin'])} above goal"
         facts['Margins · negative means a shortfall'] = [
-            f"Original: {margins(original)}. Scenario: {margins(a)}. Wait uses the cash simulation.",
-            f"Scenario: {margins(a)}. Original: {margins(original)}. Wait uses the cash simulation."]
+            f"Original: {margins(original)}. Scenario: {margins(a)}. Wait uses the cash projection.",
+            f"Scenario: {margins(a)}. Original: {margins(original)}. Wait uses the cash projection."]
     facts['Why this result'] = [a['summary']]*2
     w = a['winner']
     if w:
