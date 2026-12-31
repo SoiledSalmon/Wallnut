@@ -4,6 +4,15 @@ The [local feature scope](docs/product.md) is frozen. Pick an open [TODO](TODO.m
 
 For a defect, capture the failing example and its expected result in a regression test. Run the [local checks](README.md#local-commands) relevant to the change. Include results and any skipped checks. Mark a task complete only when its acceptance criteria hold and link the evidence. Keep the [demo walkthrough](docs/demo.md) aligned with any intentional change to sample results.
 
+## Development workflow
+
+1. Fork the repository, clone your fork and create a branch from current `main`. Follow the [Windows setup](README.md#run-on-windows) and reproduce the issue with fictional inputs.
+2. Use the [code map](docs/baseline.md#code-map) and [interface guide](docs/interface.md) to locate the relevant calculation, API, screen and tests. Keep financial rules in PostgreSQL.
+3. Stop the local server. Run `.\Wallnut.cmd test` and, for browser or API changes, `.\Wallnut.cmd browser`. Use the managed scratch databases. Keep `WALLNUT_TEST_URL` unset.
+4. Run `git diff --check`, inspect the staged diff and open a pull request against `main`. Include the original failure, expected outcome, checks run and remaining limitations. Review the [CI results](.github/workflows/release.yml) before merging.
+
+Report sensitive issues using the [security policy](SECURITY.md). Keep credentials, generated screenshots, personal reports and local tool settings out of commits.
+
 ## Issues and proposals
 
 A helpful issue names the visitor goal, expected outcome, observed behavior and a small fictional example. For display issues, include the affected device or viewport. For financial discrepancies, include the simulation date, relevant obligations, currency, payment terms and expected amounts. Sensitive concerns belong in [private reporting](SECURITY.md).

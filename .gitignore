@@ -3,3 +3,17 @@
 __pycache__/
 .pytest_cache/
 .wallnut/
+.env.*
+!.env.example
+*.py[cod]
+.coverage
+htmlcov/
+node_modules/
+playwright-report/
+test-results/
+.claude/
+.codex/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

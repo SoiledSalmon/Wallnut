@@ -22,15 +22,15 @@ On **Overview**, select each saved purchase and choose **Check affordability**. 
 | Headphones · ₹5,000 | Safe Now | The forecast stays above the reserve. The lowest balance is ₹25,010. |
 | Gaming PC · ₹90,000 | Wait | Cash misses the reserve by ₹69,990 on 28 November. Compare the shortfall with suggested cuts. Cuts are hypothetical. |
 
-Use **Explore forecast** to inspect a day and compare balances with and without the purchase. Explain that the chart covers 90 days while installment eligibility covers the full commitment.
+Choose **Inspect 90-day impact** for Headphones or **Try what-if or wait** for Laptop to inspect a day and compare balances with and without the purchase. Explain that the chart covers 90 days while installment eligibility covers the full commitment.
 
 ## 3. Change the decision without spending money
 
-In **Forecast**, select Laptop, enter **30000** for the price and choose **Wait one month**. Choose **View comparison** and expect **Fits on selected date** for 20 December. This changes both price and date. The original laptop decision remains ₹45,000 in History. **Preview** evaluates temporary terms. **Decide** saves a version of the original request.
+In **Forecast**, select Laptop, enter **30000** for the price and choose **Wait one month**. Choose **View comparison** and expect **Fits on selected date** for 20 December. This changes both price and date. The original laptop decision remains ₹45,000 in History. **Preview** evaluates temporary terms. In Planner, **Re-decide** saves a new version at the original price for today.
 
 ## 4. Show the database behind the result
 
-Reopen the saved laptop decision in **History** and choose **Under the Hood**. Use a saved decision for the audit exercise. A preview has no saved audit entry.
+Reopen the saved laptop decision in **History** and choose **Inspect math**. Use a saved decision for the audit exercise. A preview has no saved audit entry.
 
 - In the decision breakdown, point out the limiting day, financial events and selected schedule.
 - In **Evidence**, show how the AirNet amendment replaces ₹3,000 with ₹3,500. MongoDB preserves the original message. PostgreSQL determines which amount counts.

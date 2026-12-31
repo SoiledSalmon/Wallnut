@@ -18,15 +18,16 @@ The first screen is Asha’s ready-to-use dashboard. No account, landing page, i
 
 | Destination | Visitor outcome |
 | --- | --- |
-| Dashboard | Understand current finances, spot a near-term risk and check a purchase immediately. |
+| Overview | Understand current finances, spot a near-term risk and check a purchase immediately. |
 | Purchase planner | Compare full payment, EMI, buy now pay later and waiting. Explore changes without committing a transaction. |
-| Transactions | Find, enter, import, review, correct and manage records and recurring obligations. |
+| Records | Find, enter, correct and manage records and recurring obligations. |
+| Scan | Import a receipt or message, compare extracted details with the original and confirm corrections. |
 | Forecast | Explore daily balances and savings with or without a proposed purchase. |
 | History | Revisit previous decisions, their inputs, selected plan, explanation and earlier versions. |
-| Profile | Understand and adjust demo preferences, including the minimum balance and monthly savings goal. Start Over is easy to find throughout the experience. |
+| Assumptions | Understand and adjust demo preferences, including the minimum balance and monthly savings goal. Start Over is easy to find throughout the experience. |
 | Under the Hood | Explore the current session’s database activity, including the exact decision being viewed. |
 
-These are capabilities. Their arrangement into pages, tabs or panels is a design choice.
+See the [interface guide](interface.md) for navigation, layout and the distinction between saved decisions and previews.
 
 ## What the dashboard must answer
 

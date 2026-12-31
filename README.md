@@ -2,7 +2,11 @@
 
 **Can I afford this purchase, and when?** Wallnut is a personal finance simulator for exploring that question with fictional money. A visitor can see what rent, bills, a savings goal and an installment plan mean for the same purchase.
 
-**Local demo ready · feature scope frozen.** The team is fixing correctness and reliability issues in the [agreed scope](docs/product.md). Start here to run the app, then follow the [five-minute demo](docs/demo.md). See [TODO.md](TODO.md) for known issues and acceptance checks. Use fictional data only.
+[Run locally](#run-on-windows) · [Five-minute demo](docs/demo.md) · [Architecture](docs/baseline.md#code-map) · [Interface guide](docs/interface.md) · [Contribute](CONTRIBUTING.md)
+
+**Use fictional data only.** Wallnut runs a temporary simulation. The default setup works without an AI account. The browser uses plain HTML, CSS and JavaScript served by FastAPI. PostgreSQL computes affordability and MongoDB stores the evidence behind the ledger.
+
+The [local scope](docs/product.md) is frozen while verification continues. [Open work](TODO.md) covers live Gemini checks, physical devices and manual accessibility testing.
 
 ## Run on Windows
 
@@ -77,7 +81,7 @@ The local explanation needs no key. To enable **Ask Gemini to explain**, set `EX
 
 ### Explore Under the Hood
 
-Open **Under the Hood → Evidence** to compare the prepared AirNet email with the ₹3,500 amendment that replaces the ₹3,000 bill. **Process PaperWorks SMS** creates a local proposal. Review it to see the effect on the balance. From the dashboard, check the laptop, then follow **Under the Hood** on the result to inspect that version’s ledger, tightest day, schedules, daily margins and linked audit entry.
+Open **Under the Hood → Evidence** to compare the prepared AirNet email with the ₹3,500 amendment that replaces the ₹3,000 bill. **Process PaperWorks SMS** creates a local proposal. Review it to see the effect on the balance. From the dashboard, check the laptop, then follow **Inspect math** on the result to inspect that version’s ledger, tightest day, schedules, daily margins and linked audit entry.
 
 **Data model** reads relationships and constraints from the current demo’s PostgreSQL catalog. **Queries** runs predefined read-only statements and shows live EXPLAIN ANALYZE measurements using the normal planner. The older `/api/users/1/explain` endpoint remains an explicit index illustration with sequential scans discouraged.
 
@@ -108,7 +112,8 @@ For a manually configured server, install `requirements.txt`, copy `.env.example
 | [Under the Hood](docs/under-the-hood.md) | What can visitors inspect and verify in their own session? |
 | [Public demo requirements](docs/public-demo.md) | What must hold for privacy, reliability, cost and release readiness? |
 | [Demo walkthrough](docs/demo.md) | Which actions demonstrate each result and how can I recover between presentations? |
-| [Current baseline](docs/baseline.md) | Which code owns each behavior and what has been verified? |
+| [Interface guide](docs/interface.md) | How do the screens, saved versions and temporary previews fit together? |
+| [Development baseline](docs/baseline.md) | Which code owns each behavior and what has been verified? |
 | [Local backlog](TODO.md) | What is still broken or unverified, and what counts as fixed? |
 | [Contribution expectations](CONTRIBUTING.md) | What evidence belongs with a proposed change? |
 | [Security and data handling](SECURITY.md) | What information must stay private? |

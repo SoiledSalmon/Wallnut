@@ -4,7 +4,9 @@
 
 ## What the team is stabilizing
 
-The app at `3aee6a3` is the reference build for this freeze. The audit estimated **about 92% local feature coverage**. That estimate describes scope, not a reliability guarantee. Earlier estimates included different features or deployment. The team is working on correctness, regression coverage and local usability. The backlog is the current record of what remains.
+The original scope freeze was recorded at `3aee6a3`. The [backlog](../TODO.md) tracks outstanding verification. Historical results below apply to their named revisions.
+
+The [interface update](interface.md) at `6250443` introduced three saved examples for new and reset sessions. The local suite passed 143 backend tests. Chrome journeys passed sequentially at 320, 390, 1024 and 1440 CSS pixels against an isolated local server. A parallel run timed out on the blank receipt fallback at 1024 pixels. The sequential run covered that path. These checks used simulated viewports and mocked external consent flows. Live Gemini, physical device and manual accessibility reviews remain open.
 
 Wallnut is the product name. *Buy or Wait?* and the package name `buyorwait` come from the original DBMS project. The current app starts with a populated Asha session. Older instructions to process every inbox item or rebuild the database before a demo no longer apply.
 
